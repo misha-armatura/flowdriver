@@ -1,10 +1,19 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import FlowDriver.UI 1.0
 
-RowLayout {
+Rectangle {
     id: root
-    spacing: 8
+    
+    // Get theme from parent
+    property var theme: parent.theme || null
+    
+    height: theme ? theme.spacing.inputHeight + theme.spacing.sm * 2 : 40
+    radius: theme ? theme.spacing.radiusSm : 4
+    color: theme ? theme.colors.surfaceContainer : "#f5f5f5"
+    border.width: 1
+    border.color: theme ? theme.colors.outlineVariant : "#e0e0e0"
     
     property alias key: keyField.text
     property alias value: valueField.text
@@ -13,22 +22,33 @@ RowLayout {
     signal paramRemoved(int index)
     signal paramChanged(int index, string key, string value)
 
-    TextField {
-        id: keyField
-        Layout.fillWidth: true
-        placeholderText: "Parameter name"
-        onTextChanged: root.paramChanged(root.rowIndex, text, valueField.text)
-    }
+    RowLayout {
+        anchors.fill: parent
+        anchors.margins: theme.spacing.sm
+        spacing: theme.spacing.sm
+        
+        ModernInput {
+            id: keyField
+            Layout.fillWidth: true
+            placeholderText: "Parameter name"
+            size: ModernInput.Size.Small
+            onTextChanged: root.paramChanged(root.rowIndex, text, valueField.text)
+        }
 
-    TextField {
-        id: valueField
-        Layout.fillWidth: true
-        placeholderText: "Value"
-        onTextChanged: root.paramChanged(root.rowIndex, keyField.text, text)
-    }
+        ModernInput {
+            id: valueField
+            Layout.fillWidth: true
+            placeholderText: "Value"
+            size: ModernInput.Size.Small
+            onTextChanged: root.paramChanged(root.rowIndex, keyField.text, text)
+        }
 
-    Button {
-        text: "✕"
-        onClicked: root.paramRemoved(root.rowIndex)
+        ModernButton {
+            text: "✕"
+            variant: ModernButton.Variant.Ghost
+            size: ModernButton.Size.Small
+            implicitWidth: theme.spacing.buttonHeightSmall
+            onClicked: root.paramRemoved(root.rowIndex)
+        }
     }
 } 

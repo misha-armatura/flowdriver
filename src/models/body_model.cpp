@@ -1,6 +1,4 @@
-#pragma once
-
-#include "models/body_model.hpp"
+#include "../../include/models/body_model.hpp"
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>

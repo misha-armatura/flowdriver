@@ -6,18 +6,23 @@ import FlowDriver.UI 1.0
 Rectangle {
     id: root
     color: "transparent"
+    
+    // Get theme from parent (main.qml)
+    property var theme: parent.theme || null
 
     property QueryModel model: null
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 16
+        anchors.margins: theme.spacing.md
+        spacing: theme.spacing.md
 
         // Add Parameter button at the top
-        Button {
+        ModernButton {
             text: "Add Query Parameter"
             Layout.fillWidth: true
+            variant: ModernButton.Variant.Secondary
+            iconName: "+"
             onClicked: root.model.addQuery()
         }
 
@@ -27,7 +32,7 @@ Rectangle {
             Layout.fillHeight: true
             clip: true  // Prevent items from showing outside bounds
             model: root.model
-            spacing: 8
+            spacing: theme.spacing.sm
             
             delegate: QueryParamRow {
                 width: parent.width
@@ -36,6 +41,16 @@ Rectangle {
                 value: model.value
                 onParamRemoved: root.model.removeQuery(index)
                 onParamChanged: root.model.updateQuery(index, key, value)
+            }
+            
+            // Show placeholder when empty
+            Text {
+                anchors.centerIn: parent
+                text: "No query parameters added yet.\nClick 'Add Query Parameter' to get started."
+                color: theme.colors.surfaceVariantText
+                font: theme.typography.bodyMedium
+                horizontalAlignment: Text.AlignHCenter
+                visible: parent.count === 0
             }
         }
     }

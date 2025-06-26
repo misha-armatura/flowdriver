@@ -21,10 +21,10 @@ find_package(absl REQUIRED COMPONENTS
     time
 )
 find_package(Boost REQUIRED COMPONENTS 
-    system    # Required for Beast
+    system    # Required by Beast
     url       # For URL parsing
 )
-find_package(OpenSSL REQUIRED)  # Required by Beast SSL
+find_package(OpenSSL REQUIRED)  # Required by Beast
 find_package(nlohmann_json REQUIRED)
 
 # Generate protobuf and gRPC code
@@ -114,8 +114,8 @@ target_link_libraries(flowdriver_core
     Qt6::Qml
     Boost::system
     Boost::url
-    OpenSSL::SSL    # Beast SSL needs this
-    OpenSSL::Crypto # Beast SSL needs this
+    OpenSSL::SSL
+    OpenSSL::Crypto
 )
 
 target_include_directories(flowdriver_core
@@ -191,7 +191,6 @@ qt_add_qml_module(flowdriver
     URI FlowDriver.UI
     VERSION 1.0
     QML_FILES
-        qml/main.qml
         qml/RequestBuilder.qml
         qml/ResponseViewer.qml
         qml/HeadersEditor.qml
@@ -200,6 +199,20 @@ qt_add_qml_module(flowdriver
         qml/QueryEditor.qml
         qml/QueryParamRow.qml
         qml/AuthEditor.qml
+        qml/ExportDialog.qml
+        qml/BenchmarkPanel.qml
+        qml/HistoryPanel.qml
+        qml/views/GrpcView.qml
+        qml/components/LoadingOverlay.qml
+        qml/components/ModernButton.qml
+        qml/components/ModernCard.qml
+        qml/components/ModernInput.qml
+        qml/theme/Colors.qml
+        qml/theme/Typography.qml
+        qml/theme/Spacing.qml
+        qml/theme/Theme.qml
     RESOURCES
-        qml/qml.qrc
+        qml/icons/settings.svg
+        qml/components/qmldir
+        qml/theme/qmldir
 )

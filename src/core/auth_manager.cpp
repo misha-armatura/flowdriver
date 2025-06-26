@@ -1,7 +1,5 @@
-#pragma once
-
-#include "core/auth_manager.hpp"
-#include "core/error.hpp"
+#include "../../include/core/auth_manager.hpp"
+#include "../../include/core/error.hpp"
 #include <boost/beast/core/detail/base64.hpp>
 #include <format>
 

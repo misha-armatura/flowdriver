@@ -6,64 +6,95 @@ import FlowDriver.UI 1.0
 Rectangle {
     id: root
     color: "transparent"
+    
+    // Get theme from parent (main.qml)
+    property var theme: parent.theme || null
 
     property BodyModel model: null
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 16
+        anchors.margins: theme.spacing.md
+        spacing: theme.spacing.md
 
-        // Content type selector
-        RowLayout {
+        // Content type selector - Fixed layout to prevent click area issues
+        Rectangle {
             Layout.fillWidth: true
-            spacing: 10
+            height: theme.spacing.inputHeight
+            radius: theme.spacing.radiusSm
+            color: theme.colors.surfaceContainer
+            border.width: 1
+            border.color: theme.colors.outlineVariant
+            
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: theme.spacing.sm
+                spacing: theme.spacing.md
 
-            Label {
-                text: qsTr("Content Type:")
-            }
-
-            ComboBox {
-                id: contentTypeCombo
-                Layout.fillWidth: true
-                model: ["application/json", "text/plain", "application/xml", "application/x-www-form-urlencoded"]
-                currentIndex: {
-                    if (!root.model) return 0;
-                    const type = root.model.getContentType();
-                    const idx = model.indexOf(type);
-                    return idx >= 0 ? idx : 0;
+                Label {
+                    text: qsTr("Content Type:")
+                    font: theme.typography.labelMedium
+                    color: theme.colors.surfaceText
+                    Layout.preferredWidth: implicitWidth // Fixed width to prevent expansion
+                    Layout.alignment: Qt.AlignVCenter
                 }
-                onCurrentTextChanged: if (root.model) root.model.setContentType(currentText)
-            }
 
-            Item { Layout.fillWidth: true }
+                ComboBox {
+                    id: contentTypeCombo
+                    Layout.fillWidth: true
+                    model: ["application/json", "text/plain", "application/xml", "application/x-www-form-urlencoded"]
+                    currentIndex: {
+                        if (!root.model) return 0;
+                        const type = root.model.getContentType();
+                        const idx = model.indexOf(type);
+                        return idx >= 0 ? idx : 0;
+                    }
+                    onCurrentTextChanged: if (root.model) root.model.setContentType(currentText)
+                }
 
-            Button {
-                text: qsTr("Format")
-                enabled: contentTypeCombo.currentText === "application/json"
-                onClicked: if (root.model) root.model.formatJson()
+                ModernButton {
+                    text: qsTr("Format")
+                    variant: ModernButton.Variant.Secondary
+                    size: ModernButton.Size.Small
+                    enabled: contentTypeCombo.currentText === "application/json"
+                    onClicked: if (root.model) root.model.formatJson()
+                }
             }
         }
 
-        // Body content
-        // ScrollView {
-        //     Layout.fillWidth: true
-        //     Layout.fillHeight: true
+        // Body content with improved styling
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            radius: theme.spacing.radiusSm
+            color: theme.colors.surface
+            border.width: 1
+            border.color: theme.colors.outlineVariant
 
-            TextArea {
-                id: bodyText
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                text: root.model ? root.model.getContent() : ""
-                onTextChanged: {
-                    if (root.model) {
-                        root.model.content = text
-                        console.log("Body content changed:", text);
+            ScrollView {
+                anchors.fill: parent
+                anchors.margins: 1
+                clip: true
+
+                TextArea {
+                    id: bodyText
+                    text: root.model ? root.model.getContent() : ""
+                    onTextChanged: {
+                        if (root.model) {
+                            root.model.content = text
+                            console.log("Body content changed:", text);
+                        }
                     }
+                    font.family: "monospace"
+                    font.pixelSize: theme.typography.bodyMedium.pixelSize
+                    wrapMode: TextArea.Wrap
+                    selectByMouse: true
+                    background: null
+                    color: theme.colors.surfaceText
+                    placeholderText: "Enter request body content..."
+                    placeholderTextColor: theme.colors.surfaceVariantText
                 }
-                font.family: "monospace"
-                wrapMode: TextArea.Wrap
             }
-        // }
+        }
     }
 } 

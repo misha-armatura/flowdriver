@@ -1,0 +1,6 @@
+module components
+
+ModernButton 1.0 ModernButton.qml
+ModernCard 1.0 ModernCard.qml
+ModernInput 1.0 ModernInput.qml
+LoadingOverlay 1.0 LoadingOverlay.qml 
