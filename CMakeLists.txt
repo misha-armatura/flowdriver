@@ -207,6 +207,8 @@ qt_add_qml_module(flowdriver
         qml/components/ModernButton.qml
         qml/components/ModernCard.qml
         qml/components/ModernInput.qml
+        qml/components/ErrorBanner.qml
+        qml/components/Sidebar.qml
         qml/theme/Colors.qml
         qml/theme/Typography.qml
         qml/theme/Spacing.qml

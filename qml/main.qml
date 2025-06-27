@@ -70,6 +70,8 @@ ApplicationWindow {
             property color cardBackground: "#FFFFFF"
             property color cardElevation: "#0000001A"
             
+            property color primaryContainer: "#EADDFF"
+            
             property color restColor: "#4CAF50"
             property color grpcColor: "#2196F3"
             property color websocketColor: "#FF9800"
@@ -250,84 +252,123 @@ ApplicationWindow {
     
     readonly property bool showSpacer: requestBuilder ? requestBuilder.isWSorZMQ : false
 
-    // Main layout - Updated to account for status bar
-    ColumnLayout {
+    // Main layout with sidebar
+    RowLayout {
         anchors.fill: parent
         anchors.bottomMargin: theme.spacing.footerHeight // Reserve space for status bar
         spacing: 0
         
-        // Header bar (future enhancement)
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.preferredHeight: theme.spacing.headerHeight
-            color: theme.colors.surface
-            border.width: 1
-            border.color: theme.colors.outlineVariant
-            z: theme.spacing.zIndexRaised
+        // Sidebar navigation
+        Sidebar {
+            id: appSidebar
+            Layout.fillHeight: true
+            currentProtocol: requestManager.currentProtocol
             
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: theme.spacing.md
+            onProtocolSelected: function(protocol) {
+                requestManager.setCurrentProtocol(protocol)
+            }
+            
+            onWorkspaceClicked: {
+                console.log("Workspace clicked - TODO: Implement workspace management")
+            }
+            
+            onHistoryClicked: {
+                console.log("History clicked - TODO: Implement history panel")
+            }
+            
+            onSettingsClicked: {
+                console.log("Settings clicked - TODO: Implement settings dialog")
+            }
+        }
+        
+        // Main content area
+        ColumnLayout {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            spacing: 0
+            
+            // Header bar (simplified with sidebar)
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredHeight: theme.spacing.headerHeight
+                color: theme.colors.surface
+                border.width: 1
+                border.color: theme.colors.outlineVariant
+                z: theme.spacing.zIndexRaised
                 
-                Text {
-                    text: "FlowDriver"
-                    font: theme.typography.headlineSmall
-                    color: theme.colors.surfaceText
-                }
-                
-                Item { Layout.fillWidth: true }
-                
-                // Protocol indicator
-                Rectangle {
-                    Layout.preferredWidth: 80
-                    Layout.preferredHeight: 32
-                    radius: theme.spacing.radiusFull
-                    color: theme.colors.getProtocolColor(requestManager.currentProtocol)
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: theme.spacing.md
                     
                     Text {
-                        anchors.centerIn: parent
-                        text: requestManager.currentProtocol
+                        text: `${requestManager.currentProtocol} API Testing`
+                        font: theme.typography.headlineSmall
+                        color: theme.colors.surfaceText
+                    }
+                    
+                    Item { Layout.fillWidth: true }
+                    
+                    // Connection status indicator
+                    Rectangle {
+                        Layout.preferredWidth: 12
+                        Layout.preferredHeight: 12
+                        radius: 6
+                        color: requestManager.isConnected ? theme.colors.success : theme.colors.outline
+                        visible: requestManager.currentProtocol !== "REST"
+                        
+                        SequentialAnimation on opacity {
+                            running: requestManager.isConnected && requestManager.currentProtocol !== "REST"
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 1; to: 0.3; duration: 1000 }
+                            NumberAnimation { from: 0.3; to: 1; duration: 1000 }
+                        }
+                    }
+                    
+                    Text {
+                        text: requestManager.isConnected ? "Connected" : "Disconnected"
                         font: theme.typography.labelMedium
-                        color: theme.colors.primaryText
+                        color: requestManager.isConnected ? theme.colors.success : theme.colors.outline
+                        visible: requestManager.currentProtocol !== "REST"
                     }
                 }
             }
-        }
 
-        // Main content area with improved layout
-        SplitView {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            orientation: Qt.Vertical
-            
-            // Request builder section
-            ModernCard {
-                SplitView.fillWidth: true
-                SplitView.preferredHeight: parent.height * 0.6
-                SplitView.minimumHeight: 400
-                elevation: theme.spacing.elevationLow
+            // Main content area with improved layout
+            SplitView {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                orientation: Qt.Vertical
                 
-                RequestBuilder {
-                    id: requestBuilder
-                    anchors.fill: parent
-                    anchors.margins: 0 // Card already provides margins
-                    requestManager: requestManager
+                // Request builder section
+                ModernCard {
+                    SplitView.fillWidth: true
+                    SplitView.preferredHeight: parent.height * 0.6
+                    SplitView.minimumHeight: 400
+                    elevation: theme.spacing.elevationLow
+                    
+                    RequestBuilder {
+                        id: requestBuilder
+                        anchors.fill: parent
+                        anchors.margins: 0 // Card already provides margins
+                        requestManager: requestManager
+                    }
                 }
-            }
 
-            // Response section (only for REST)
-            ModernCard {
-                SplitView.fillWidth: true
-                SplitView.fillHeight: true
-                SplitView.minimumHeight: 200
-                visible: requestManager.currentProtocol === "REST"
-                elevation: theme.spacing.elevationLow
-                
-                ResponseViewer {
+                // Response section (only for REST)
+                ModernCard {
+                    SplitView.fillWidth: true
+                    SplitView.fillHeight: true
+                    SplitView.minimumHeight: 200
+                    visible: requestManager.currentProtocol === "REST"
+                    elevation: theme.spacing.elevationLow
+                    
+                                    ResponseViewer {
                     id: responseViewer
                     anchors.fill: parent
                     anchors.margins: 0 // Card already provides margins
                     responseModel: responseModel
+                    requestManager: requestManager
+                }
                 }
             }
         }
@@ -340,6 +381,20 @@ ApplicationWindow {
         size: LoadingOverlay.Size.Medium
         // Will be controlled by various operations
     }
+    
+    // Error banner for application-wide error notifications
+    ErrorBanner {
+        id: appErrorBanner
+        anchors {
+            top: parent.top
+            topMargin: theme.spacing.headerHeight + theme.spacing.sm
+            left: parent.left
+            right: parent.right
+            margins: theme.spacing.md
+        }
+        z: theme.spacing.zIndexNotification
+        autoHideDelay: 5000 // Auto-hide after 5 seconds
+    }
 
     // Models for data binding
     RequestManager {
@@ -351,7 +406,7 @@ ApplicationWindow {
         }
         
         onErrorOccurred: function(error) {
-            // TODO: Show error notification/toast
+            appErrorBanner.showError(error)
             console.error("Request error:", error)
         }
         
