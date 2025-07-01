@@ -1,8 +1,7 @@
-module components
-
+module Components
+ErrorBanner 1.0 ErrorBanner.qml
+LoadingOverlay 1.0 LoadingOverlay.qml
 ModernButton 1.0 ModernButton.qml
 ModernCard 1.0 ModernCard.qml
 ModernInput 1.0 ModernInput.qml
-LoadingOverlay 1.0 LoadingOverlay.qml
-ErrorBanner 1.0 ErrorBanner.qml
 Sidebar 1.0 Sidebar.qml 

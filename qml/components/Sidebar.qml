@@ -1,12 +1,15 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../theme" as Theme
+import ".." as App
 
 Rectangle {
     id: sidebar
     
     // Get theme from parent
     property var theme: parent.theme || null
+    property var workspaceModel: null
     
     // Public properties
     property bool collapsed: false
@@ -256,7 +259,10 @@ Rectangle {
                     }
                 }
                 
-                onClicked: workspaceClicked()
+                onClicked: {
+                    workspaceDialog.open()
+                    workspaceClicked()
+                }
             }
             
             // History button
@@ -342,6 +348,17 @@ Rectangle {
                 
                 onClicked: settingsClicked()
             }
+        }
+    }
+    
+    // Workspace dialog
+    App.WorkspaceDialog {
+        id: workspaceDialog
+        theme: sidebar.theme
+        workspaceModel: sidebar.workspaceModel
+        onWorkspaceSelected: {
+            // Handle workspace selection
+            console.log("Selected workspace:", path)
         }
     }
 } 

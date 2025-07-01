@@ -2,9 +2,9 @@ import QtQuick
 import QtQuick.Controls
 
 Button {
-    id: modernButton
+    id: control
     
-    // Get theme from parent
+    property string type: "default" // Can be "default", "primary", "error"
     property var theme: parent.theme || null
     
     // Button variants
@@ -32,116 +32,76 @@ Button {
     property int size: ModernButton.Size.Medium
     
     // Styling
-    implicitWidth: fullWidth ? parent.width : Math.max(contentItem.implicitWidth + leftPadding + rightPadding, 80)
-    implicitHeight: getSizeHeight()
-    leftPadding: getSizePadding()
-    rightPadding: getSizePadding()
-    topPadding: theme.spacing.sm
-    bottomPadding: theme.spacing.sm
+    implicitWidth: Math.max(implicitBackgroundWidth + leftInset + rightInset,
+                           implicitContentWidth + leftPadding + rightPadding)
+    implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
+                           implicitContentHeight + topPadding + bottomPadding)
     
-    // Remove default styling
+    padding: theme ? theme.spacing.sm : 8
+    spacing: theme ? theme.spacing.xs : 4
+    
     background: Rectangle {
-        radius: theme.spacing.radiusMd
-        color: getBackgroundColor()
-        border.width: variant === ModernButton.Variant.Outline ? 1 : 0
-        border.color: getBorderColor()
+        implicitWidth: 100
+        implicitHeight: theme ? theme.spacing.buttonHeight : 40
+        color: {
+            if (!control.enabled) return theme ? theme.colors.surfaceVariant : "#f0f0f0"
+            switch (control.type) {
+                case "primary": return theme ? theme.colors.buttonPrimary : "#6200EA"
+                case "error": return theme ? theme.colors.error : "#B3261E"
+                default: return "transparent"
+            }
+        }
+        border.color: {
+            if (!control.enabled) return theme ? theme.colors.outlineVariant : "#e0e0e0"
+            switch (control.type) {
+                case "primary": return "transparent"
+                case "error": return "transparent"
+                default: return theme ? theme.colors.outline : "#79747E"
+            }
+        }
+        border.width: control.type === "default" ? 1 : 0
+        radius: theme ? theme.spacing.radiusMd : 8
         
         // Hover effect
         Rectangle {
             anchors.fill: parent
+            color: theme ? theme.colors.surfaceText : "#000000"
+            opacity: control.hovered ? (control.type === "default" ? 0.05 : 0.1) : 0
             radius: parent.radius
-            color: getHoverColor()
-            opacity: modernButton.hovered ? 0.1 : 0
             
             Behavior on opacity {
-                NumberAnimation { duration: theme.spacing.animationFast }
+                NumberAnimation { duration: theme ? theme.spacing.animationFast : 150 }
             }
-        }
-        
-        // Focus indicator
-        Rectangle {
-            anchors.fill: parent
-            anchors.margins: -2
-            radius: parent.radius + 2
-            color: "transparent"
-            border.width: modernButton.visualFocus ? 2 : 0
-            border.color: theme.colors.primary
-            opacity: 0.7
-        }
-        
-        // Press animation
-        scale: modernButton.pressed ? 0.98 : 1.0
-        Behavior on scale {
-            NumberAnimation { duration: theme.spacing.animationFast }
         }
     }
     
-    // Content layout
     contentItem: Row {
-        spacing: theme.spacing.xs
-        anchors.centerIn: parent
+        spacing: control.spacing
         
-        // Loading indicator
-        Item {
-            width: loading ? theme.spacing.iconSm : 0
-            height: theme.spacing.iconSm
-            visible: loading
-            
-            Rectangle {
-                width: theme.spacing.iconSm
-                height: theme.spacing.iconSm
-                radius: width / 2
-                color: "transparent"
-                border.width: 2
-                border.color: getTextColor()
-                opacity: 0.3
-                
-                Rectangle {
-                    width: parent.width
-                    height: parent.height
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: 2
-                    border.color: getTextColor()
-                    
-                    Rectangle {
-                        width: 4
-                        height: 4
-                        radius: 2
-                        color: getTextColor()
-                        anchors.top: parent.top
-                        anchors.horizontalCenter: parent.horizontalCenter
-                        anchors.topMargin: 2
-                    }
-                    
-                    RotationAnimation on rotation {
-                        loops: Animation.Infinite
-                        from: 0
-                        to: 360
-                        duration: 1000
-                        running: loading
-                    }
-                }
-            }
-        }
-        
-        // Icon (if provided)
-        Text {
-            font.family: "Material Icons"
-            font.pixelSize: iconSize
-            text: iconName
-            color: getTextColor()
-            visible: iconName !== "" && !loading
+        // Icon if provided
+        Image {
+            source: control.icon.source
+            visible: status === Image.Ready
+            width: visible ? (theme ? theme.spacing.iconSm : 16) : 0
+            height: width
             anchors.verticalCenter: parent.verticalCenter
         }
         
         // Button text
         Text {
-            text: modernButton.text
-            font: getTextFont()
-            color: getTextColor()
-            anchors.verticalCenter: parent.verticalCenter
-            visible: modernButton.text !== ""
+            text: control.text
+            font: theme ? theme.typography.labelLarge : Qt.font({ pixelSize: 14 })
+            color: {
+                if (!control.enabled) return theme ? theme.colors.surfaceVariantText : "#757575"
+                switch (control.type) {
+                    case "primary": return theme ? theme.colors.primaryText : "#FFFFFF"
+                    case "error": return theme ? theme.colors.errorText : "#FFFFFF"
+                    default: return theme ? theme.colors.surfaceText : "#1C1B1F"
+                }
+            }
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
         }
     }
     

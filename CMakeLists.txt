@@ -139,12 +139,14 @@ add_library(flowdriver_models
     include/models/query_model.hpp
     include/models/response_model.hpp
     include/models/auth_model.hpp
+    include/models/workspace_model.hpp
     src/models/request_manager.cpp
     src/models/body_model.cpp
     src/models/headers_model.cpp
     src/models/query_model.cpp
     src/models/response_model.cpp
     src/models/auth_model.cpp
+    src/models/workspace_model.cpp
 )
 
 target_include_directories(flowdriver_models
@@ -157,6 +159,8 @@ target_link_libraries(flowdriver_models
     PUBLIC
     flowdriver_core
     flowdriver_proto
+    Qt6::Core
+    Qt6::Quick
 )
 
 # Main executable
@@ -190,7 +194,10 @@ target_link_libraries(flowdriver
 qt_add_qml_module(flowdriver
     URI FlowDriver.UI
     VERSION 1.0
+    SOURCES
+        src/main.cpp
     QML_FILES
+        qml/main.qml
         qml/RequestBuilder.qml
         qml/ResponseViewer.qml
         qml/HeadersEditor.qml
@@ -198,23 +205,27 @@ qt_add_qml_module(flowdriver
         qml/BodyEditor.qml
         qml/QueryEditor.qml
         qml/QueryParamRow.qml
+        qml/WorkspaceDialog.qml
         qml/AuthEditor.qml
         qml/ExportDialog.qml
         qml/BenchmarkPanel.qml
         qml/HistoryPanel.qml
         qml/views/GrpcView.qml
-        qml/components/LoadingOverlay.qml
+        qml/components/Sidebar.qml
         qml/components/ModernButton.qml
         qml/components/ModernCard.qml
         qml/components/ModernInput.qml
         qml/components/ErrorBanner.qml
-        qml/components/Sidebar.qml
+        qml/components/LoadingOverlay.qml
+        qml/components/qmldir
         qml/theme/Colors.qml
-        qml/theme/Typography.qml
         qml/theme/Spacing.qml
+        qml/theme/Typography.qml
         qml/theme/Theme.qml
+        qml/theme/qmldir
     RESOURCES
         qml/icons/settings.svg
-        qml/components/qmldir
-        qml/theme/qmldir
+        qml/icons/add.svg
+    IMPORT_PATH
+        ${CMAKE_CURRENT_SOURCE_DIR}/qml
 )

@@ -3,6 +3,9 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import QtQuick.Window
 import FlowDriver.UI 1.0
+import "components" as Components
+import "theme" as Theme
+import "views" as Views
 
 ApplicationWindow {
     id: mainWindow
@@ -12,6 +15,11 @@ ApplicationWindow {
     title: "FlowDriver"
     minimumWidth: 800
     minimumHeight: 600
+    
+    // Models
+    WorkspaceModel {
+        id: workspaceModel
+    }
     
     // Theme system - Create inline theme object
     property QtObject theme: QtObject {
@@ -259,13 +267,13 @@ ApplicationWindow {
         spacing: 0
         
         // Sidebar navigation
-        Sidebar {
+        Components.Sidebar {
             id: appSidebar
             Layout.fillHeight: true
-            currentProtocol: requestManager.currentProtocol
-            
-            onProtocolSelected: function(protocol) {
-                requestManager.setCurrentProtocol(protocol)
+            theme: mainWindow.theme
+            workspaceModel: mainWindow.workspaceModel
+            onProtocolSelected: {
+                requestManager.currentProtocol = protocol
             }
             
             onWorkspaceClicked: {

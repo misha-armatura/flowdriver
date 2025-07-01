@@ -1,6 +1,5 @@
-module theme
-
-Theme 1.0 Theme.qml
+module Theme
 Colors 1.0 Colors.qml
-Typography 1.0 Typography.qml
-Spacing 1.0 Spacing.qml 
+Spacing 1.0 Spacing.qml
+Theme 1.0 Theme.qml
+Typography 1.0 Typography.qml 
