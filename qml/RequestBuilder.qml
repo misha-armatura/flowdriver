@@ -4,6 +4,9 @@ import QtQuick.Layouts
 import QtQuick.Dialogs
 import FlowDriver.UI 1.0
 
+import "components"
+import "theme"
+
 Rectangle {
     id: root
     color: "#ffffff"

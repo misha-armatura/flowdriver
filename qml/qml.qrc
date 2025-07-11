@@ -1,5 +1,5 @@
 <RCC>
-    <qresource prefix="/">
+    <qresource prefix="/qml">
         <!-- Main application entry point -->
         <file>main.qml</file>
         

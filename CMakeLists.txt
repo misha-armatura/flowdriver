@@ -9,8 +9,11 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
+# Add include directory to include path for all targets
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
+
 # Dependencies
-find_package(Qt6 REQUIRED COMPONENTS Quick Core Network WebSockets)
+find_package(Qt6 REQUIRED COMPONENTS Quick Core Network WebSockets Gui Qml)
 find_package(Protobuf REQUIRED)
 find_package(gRPC CONFIG REQUIRED)
 find_package(absl REQUIRED COMPONENTS
@@ -85,7 +88,7 @@ if(NOT ZeroMQ_FOUND)
 endif()
 
 # Core library
-add_library(flowdriver_core
+add_library(flowdriver_core STATIC
     include/core/protocol_handler.hpp
     include/core/rest_handler.hpp
     include/core/websocket_handler.hpp
@@ -112,6 +115,7 @@ target_link_libraries(flowdriver_core
     Qt6::WebSockets
     Qt6::Quick
     Qt6::Qml
+    Qt6::Gui
     Boost::system
     Boost::url
     OpenSSL::SSL
@@ -126,13 +130,17 @@ target_include_directories(flowdriver_core
     ${OPENSSL_INCLUDE_DIR}
     ${Boost_INCLUDE_DIRS}
     ${CMAKE_CURRENT_BINARY_DIR}
+    ${Qt6Core_INCLUDE_DIRS}
+    ${Qt6Quick_INCLUDE_DIRS}
+    ${Qt6Gui_INCLUDE_DIRS}
+    ${Qt6Qml_INCLUDE_DIRS}
 )
 
 # Add link directories if needed
 link_directories(${ZeroMQ_LIBRARY_DIRS})
 
 # UI Models library
-add_library(flowdriver_models
+add_library(flowdriver_models STATIC
     include/models/request_manager.hpp
     include/models/body_model.hpp
     include/models/headers_model.hpp
@@ -153,6 +161,13 @@ target_include_directories(flowdriver_models
     PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_BINARY_DIR}
+    /usr/include/x86_64-linux-gnu/qt6
+    /usr/include/x86_64-linux-gnu/qt6/QtCore
+    /usr/include/x86_64-linux-gnu/qt6/QtQml
+    ${Qt6Core_INCLUDE_DIRS}
+    ${Qt6Quick_INCLUDE_DIRS}
+    ${Qt6Gui_INCLUDE_DIRS}
+    ${Qt6Qml_INCLUDE_DIRS}
 )
 
 target_link_libraries(flowdriver_models
@@ -161,6 +176,9 @@ target_link_libraries(flowdriver_models
     flowdriver_proto
     Qt6::Core
     Qt6::Quick
+    Qt6::Gui
+    Qt6::Qml
+    nlohmann_json::nlohmann_json
 )
 
 # Main executable
@@ -182,7 +200,7 @@ target_link_libraries(flowdriver
     flowdriver_proto   
     Qt6::Core
     Qt6::Quick
-    Qt6::WebSockets
+    Qt6::Gui
     Qt6::Qml
     protobuf::libprotobuf
     gRPC::grpc++
@@ -228,4 +246,27 @@ qt_add_qml_module(flowdriver
         qml/icons/add.svg
     IMPORT_PATH
         ${CMAKE_CURRENT_SOURCE_DIR}/qml
+        ${CMAKE_CURRENT_SOURCE_DIR}/qml/theme
+)
+
+# Add workspace model source files
+target_sources(flowdriver PRIVATE
+    src/models/workspace_model.cpp
+)
+
+# Add workspace model headers
+target_include_directories(flowdriver PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}/include
+)
+
+# Link against nlohmann_json
+target_link_libraries(flowdriver PRIVATE
+    nlohmann_json::nlohmann_json
+)
+
+# Install rules
+install(TARGETS flowdriver
+    BUNDLE DESTINATION .
+    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
