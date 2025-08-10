@@ -4,7 +4,7 @@ Item {
     id: loadingOverlay
     
     // Get theme from parent
-    property var theme: parent.theme || null
+    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : null
     
     // Public properties
     property bool isVisible: false

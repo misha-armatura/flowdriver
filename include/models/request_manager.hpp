@@ -24,6 +24,7 @@ class RequestManager : public QObject {
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStatusChanged)
     Q_PROPERTY(AuthModel* authModel READ getAuthModel WRITE setAuthModel NOTIFY authModelChanged)
     Q_PROPERTY(QStringList availableGrpcServices READ getAvailableGrpcServices NOTIFY grpcServicesChanged)
+    Q_PROPERTY(QStringList currentGrpcMethods READ getCurrentGrpcMethods NOTIFY grpcMethodsChanged)
     Q_PROPERTY(QString grpcEndpoint READ getGrpcEndpoint WRITE setGrpcEndpoint NOTIFY grpcEndpointChanged)
     Q_PROPERTY(bool grpcUseSSL READ getGrpcUseSSL WRITE setGrpcUseSSL NOTIFY grpcUseSSLChanged)
     Q_PROPERTY(QString protoFilePath READ getProtoFilePath WRITE setProtoFilePath NOTIFY protoFilePathChanged)
@@ -68,8 +69,12 @@ public:
     Q_INVOKABLE QStringList getGrpcMethods(const QString& service);
     Q_INVOKABLE void setGrpcService(const QString& service);
     Q_INVOKABLE void setGrpcMethod(const QString& method);
+    Q_INVOKABLE void setGrpcSslPem(const QString& rootCertPem,
+                                   const QString& clientCertPem,
+                                   const QString& clientKeyPem);
 
     QStringList getAvailableGrpcServices() const { return m_grpcServices; }
+    QStringList getCurrentGrpcMethods() const { return m_grpcServiceMethods.value(m_currentGrpcService, {}); }
     QString getGrpcEndpoint() const { return m_grpcEndpoint; }
     bool getGrpcUseSSL() const { return m_grpcUseSSL; }
 
@@ -104,6 +109,7 @@ signals:
     void connectionStatusChanged();
     void authModelChanged();
     void grpcServicesChanged();
+    void grpcMethodsChanged();
     void grpcEndpointChanged();
     void grpcUseSSLChanged();
     void protoFilePathChanged();
@@ -177,6 +183,9 @@ private:
     QString m_currentGrpcService;
     QString m_currentGrpcMethod;
     QMap<QString, QStringList> m_grpcServiceMethods;
+    QString m_rootCertPem;
+    QString m_clientCertPem;
+    QString m_clientKeyPem;
 
     QString m_protoFilePath;
 

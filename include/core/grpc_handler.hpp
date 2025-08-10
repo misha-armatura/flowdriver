@@ -36,6 +36,10 @@ public:
     // Configure endpoint
     void setEndpoint(const std::string& endpoint);
     void setUseSSL(bool use_ssl);
+     // Configure SSL credentials (PEM contents). Empty strings will be ignored.
+     void setSslCredentials(const std::string& root_cert_pem,
+                            const std::string& client_cert_pem,
+                            const std::string& client_key_pem);
     
     // Set auth metadata
     void setAuthMetadata(const QVariantList& headers);
@@ -68,6 +72,10 @@ private:
     bool m_useSsl{false};
     std::shared_ptr<grpc::Channel> m_channel;
     std::unique_ptr<grpc::GenericStub> m_generic_stub;
+     // SSL credential material (PEM). Optional.
+     std::string m_rootCertPem;
+     std::string m_clientCertPem;
+     std::string m_clientKeyPem;
     
     // Service method cache
     std::unordered_map<std::string, std::vector<std::string>> m_service_methods;

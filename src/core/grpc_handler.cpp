@@ -169,6 +169,17 @@ void GrpcHandler::setUseSSL(bool use_ssl) {
     createChannel();
 }
 
+void GrpcHandler::setSslCredentials(const std::string& root_cert_pem,
+                                    const std::string& client_cert_pem,
+                                    const std::string& client_key_pem) {
+    m_rootCertPem = root_cert_pem;
+    m_clientCertPem = client_cert_pem;
+    m_clientKeyPem = client_key_pem;
+    if (m_useSsl) {
+        createChannel();
+    }
+}
+
 void GrpcHandler::createChannel() {
     grpc::ChannelArguments args;
     args.SetInt(GRPC_ARG_MAX_RECEIVE_MESSAGE_LENGTH, -1);
@@ -176,6 +187,13 @@ void GrpcHandler::createChannel() {
     
     if (m_useSsl) {
         grpc::SslCredentialsOptions ssl_opts;
+        if (!m_rootCertPem.empty()) {
+            ssl_opts.pem_root_certs = m_rootCertPem;
+        }
+        if (!m_clientCertPem.empty() && !m_clientKeyPem.empty()) {
+            ssl_opts.pem_cert_chain = m_clientCertPem;
+            ssl_opts.pem_private_key = m_clientKeyPem;
+        }
         m_channel = grpc::CreateCustomChannel(m_endpoint, grpc::SslCredentials(ssl_opts), args);
     } else {
         m_channel = grpc::CreateCustomChannel(m_endpoint, grpc::InsecureChannelCredentials(), args);

@@ -8,7 +8,7 @@ Rectangle {
     color: theme.colors.background
     
     // Get theme from parent
-    property var theme: parent.theme || null
+    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : null
     property ResponseModel responseModel
     property var requestManager: null
     
@@ -360,7 +360,8 @@ Rectangle {
     
     function getResponseSize() {
         if (!responseModel) return 0
-        return new TextEncoder().encode(responseText).length
+        // fallback: approximate size by UTF-16 length * 2 (not exact for UTF-8), avoids TextEncoder
+        return responseText ? responseText.length * 2 : 0
     }
     
     function formatBytes(bytes) {

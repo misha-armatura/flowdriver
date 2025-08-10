@@ -404,6 +404,19 @@ void RequestManager::executeGrpcRequest(const QString& requestBody) {
         RequestConfig config;
         config.body = requestBody.isEmpty() ? "{}" : requestBody.toStdString();
         config.url = m_grpcEndpoint.toStdString();
+        // Attach auth headers as metadata for gRPC
+        if (m_authModel) {
+            auto authHeaders = m_authModel->getAuthHeaders();
+            if (!authHeaders.isEmpty()) {
+                m_grpcHandler->setAuthMetadata(authHeaders);
+            }
+        }
+        // Apply SSL credential material if provided
+        if (m_grpcUseSSL) {
+            m_grpcHandler->setSslCredentials(m_rootCertPem.toStdString(),
+                                             m_clientCertPem.toStdString(),
+                                             m_clientKeyPem.toStdString());
+        }
         
         qDebug() << "Executing gRPC request with config:";
         qDebug() << "- URL:" << QString::fromStdString(config.url);
@@ -526,6 +539,7 @@ void RequestManager::loadGrpcProtoFile(const QString& path) {
         }
 
         emit grpcServicesChanged();
+        emit grpcMethodsChanged();
     } catch (const Error& e) {
         emit errorOccurred(QString::fromStdString(e.what()));
     }
@@ -547,6 +561,7 @@ void RequestManager::setGrpcService(const QString& service) {
                 QStringList methods = m_grpcHandler->getServiceMethods(service.toStdString());
                 m_grpcServiceMethods[service] = methods;
                 qDebug() << "Updated methods for service" << service << ":" << methods;
+                emit grpcMethodsChanged();
             } catch (const Error& e) {
                 emit errorOccurred(QString::fromStdString(e.what()));
             }
@@ -584,6 +599,19 @@ void RequestManager::setGrpcUseSSL(bool use) {
             m_grpcHandler->setUseSSL(use);
         }
         emit grpcUseSSLChanged();
+    }
+}
+
+void RequestManager::setGrpcSslPem(const QString& rootCertPem,
+                                   const QString& clientCertPem,
+                                   const QString& clientKeyPem) {
+    m_rootCertPem = rootCertPem;
+    m_clientCertPem = clientCertPem;
+    m_clientKeyPem = clientKeyPem;
+    if (m_grpcHandler && m_grpcUseSSL) {
+        m_grpcHandler->setSslCredentials(m_rootCertPem.toStdString(),
+                                         m_clientCertPem.toStdString(),
+                                         m_clientKeyPem.toStdString());
     }
 }
 

@@ -8,7 +8,7 @@ Rectangle {
     color: "transparent"
     
     // Get theme from parent (main.qml)
-    property var theme: parent.theme || null
+    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : null
 
     property BodyModel model: null
 

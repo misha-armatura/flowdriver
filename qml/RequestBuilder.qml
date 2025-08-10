@@ -14,7 +14,7 @@ Rectangle {
     required property RequestManager requestManager
     
     // Get theme from parent (main.qml)
-    property var theme: parent.theme || null
+    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : null
 
     readonly property bool isWSorZMQ: {
         if (protocolCombo && protocolCombo.currentText) {
@@ -256,16 +256,12 @@ Rectangle {
                     Component.onCompleted: {
                         if (model.length > 0) {
                             currentIndex = 0
+                            requestManager.setGrpcService(currentText)
                         }
                     }
                     
                     onCurrentTextChanged: {
                         if (currentText) {
-                            let methods = requestManager.getGrpcMethods(currentText)
-                            grpcMethodCombo.model = methods
-                            if (methods.length > 0) {
-                                grpcMethodCombo.currentIndex = 0
-                            }
                             requestManager.setGrpcService(currentText)
                         }
                     }
@@ -275,6 +271,7 @@ Rectangle {
                 ComboBox {
                     id: grpcMethodCombo
                     Layout.fillWidth: true
+                    model: requestManager.currentGrpcMethods
                     enabled: serviceCombo.currentText !== ""
                     onCurrentTextChanged: {
                         if (currentText) {
@@ -320,6 +317,41 @@ Rectangle {
                 CheckBox {
                     checked: requestManager.grpcUseSSL
                     onCheckedChanged: requestManager.grpcUseSSL = checked
+                }
+            }
+
+            // SSL Credentials (PEM) — optional
+            ColumnLayout {
+                Layout.fillWidth: true
+                visible: requestManager.grpcUseSSL
+                spacing: 5
+                Label { text: "Root CA (PEM):" }
+                TextArea {
+                    id: rootCertPem
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 80
+                    placeholderText: "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----"
+                    font.family: "monospace"
+                }
+                Label { text: "Client Cert (PEM, optional):" }
+                TextArea {
+                    id: clientCertPem
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 80
+                    placeholderText: "-----BEGIN CERTIFICATE-----\n...\n-----END CERTIFICATE-----"
+                    font.family: "monospace"
+                }
+                Label { text: "Client Key (PEM, optional):" }
+                TextArea {
+                    id: clientKeyPem
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 80
+                    placeholderText: "-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+                    font.family: "monospace"
+                }
+                Button {
+                    text: "Apply SSL Credentials"
+                    onClicked: requestManager.setGrpcSslPem(rootCertPem.text, clientCertPem.text, clientKeyPem.text)
                 }
             }
 
