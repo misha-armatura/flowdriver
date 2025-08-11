@@ -109,6 +109,11 @@ public:
     std::future<RequestResult> executeAsync(const RequestConfig& config) {
         return std::async(std::launch::async, [this, config]() {
             try {
+                // Basic validation and timeout setup
+                if (config.timeout.count() > 0) {
+                    // Note: boost::beast sync ops don't take a deadline directly; we'll set TCP timeouts
+                    // using expires_after on the underlying stream before each blocking op.
+                }
                 qDebug() << "Executing request:" << QString::fromStdString(config.url);
 
                 auto [host, port, target] = parseUrl(config.url);
@@ -169,7 +174,9 @@ public:
                     }
 
                     qDebug() << "Connecting to endpoint...";
-                    beast::get_lowest_layer(*ssl_stream).connect(endpoints);
+                    auto& lowest = beast::get_lowest_layer(*ssl_stream);
+                    if (config.timeout.count() > 0) lowest.expires_after(config.timeout);
+                    lowest.connect(endpoints);
 
                     qDebug() << "Starting SSL handshake...";
                     ssl_stream->handshake(ssl::stream_base::client);
@@ -179,9 +186,11 @@ public:
                     dump_cert_info(ssl_stream->native_handle());
 
                     qDebug() << "Writing request...";
+                    if (config.timeout.count() > 0) beast::get_lowest_layer(*ssl_stream).expires_after(config.timeout);
                     http::write(*ssl_stream, req);
 
                     qDebug() << "Reading response...";
+                    if (config.timeout.count() > 0) beast::get_lowest_layer(*ssl_stream).expires_after(config.timeout);
                     http::read(*ssl_stream, buffer, res);
 
                     qDebug() << "Starting SSL shutdown...";
@@ -198,12 +207,15 @@ public:
                     }
                 } else {
                     qDebug() << "Connecting non-SSL stream...";
+                    if (config.timeout.count() > 0) base_stream.expires_after(config.timeout);
                     base_stream.connect(endpoints);
 
                     qDebug() << "Writing request...";
+                    if (config.timeout.count() > 0) base_stream.expires_after(config.timeout);
                     http::write(base_stream, req);
 
                     qDebug() << "Reading response...";
+                    if (config.timeout.count() > 0) base_stream.expires_after(config.timeout);
                     http::read(base_stream, buffer, res);
                 }
 
@@ -223,6 +235,9 @@ public:
 
             } catch (const beast::system_error& e) {
                 qDebug() << "Beast error:" << e.what();
+                if (e.code() == net::error::timed_out) {
+                    throw Error(ErrorCode::TIMEOUT, e.what());
+                }
                 throw Error(ErrorCode::NETWORK_ERROR, e.what());
             } catch (const std::exception& e) {
                 qDebug() << "General error:" << e.what();

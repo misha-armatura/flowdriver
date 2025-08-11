@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(flowdriver VERSION 0.1 LANGUAGES CXX)
+project(flowdriver VERSION 0.9.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -263,6 +263,9 @@ target_include_directories(flowdriver PRIVATE
 target_link_libraries(flowdriver PRIVATE
     nlohmann_json::nlohmann_json
 )
+
+# Expose version to the application
+target_compile_definitions(flowdriver PRIVATE FLOWDRIVER_VERSION="${PROJECT_VERSION}")
 
 # Install rules
 install(TARGETS flowdriver

@@ -2,12 +2,13 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import FlowDriver.UI 1.0
+import "theme" as ThemePkg
 
 Rectangle {
     id: root
     
-    // Get theme from parent
-    property var theme: parent.theme || null
+    // Get theme from parent or fallback to Theme singleton
+    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
     
     height: theme ? theme.spacing.inputHeight + theme.spacing.sm * 2 : 40
     radius: theme ? theme.spacing.radiusSm : 4

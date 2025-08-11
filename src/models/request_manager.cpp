@@ -127,6 +127,7 @@ void RequestManager::executeRequest(const QString& method, const QString& url, c
         }
         
         RequestConfig config = prepareConfig(method, url, headers, body);
+        // Allow setting timeout via UI later; default from types.hpp already set
         
         if (m_authModel) {
             auto authHeaders = m_authModel->getAuthHeaders();
@@ -138,6 +139,8 @@ void RequestManager::executeRequest(const QString& method, const QString& url, c
             }
         }
         
+        // Validate early
+        m_restHandler->validateConfig(config);
         m_currentRequest = m_restHandler->executeAsync(config);
         
         // Timer to check for completion of request

@@ -195,7 +195,7 @@ Rectangle {
                         }
 
                         if (protocolCombo.currentText === "WebSocket") {
-                            requestManager.connectWebSocket(urlField.text, headersModel.headers)
+                            requestManager.connectWebSocket(urlField.text)
                         } else if (protocolCombo.currentText === "ZeroMQ") {
                             requestManager.connectZMQ(
                                 urlField.text,
@@ -776,78 +776,5 @@ Rectangle {
         }
     }
 
-    // Improve error display
-    Rectangle {
-        id: errorBanner
-        height: errorText.contentHeight + theme.spacing.md * 2
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.margins: theme.spacing.sm
-        color: theme.colors.errorContainer || "#ffebee"  // Light red
-        border.color: theme.colors.error || "#d32f2f"
-        border.width: 1
-        radius: theme.spacing.radiusMd
-        visible: errorText.text !== ""
-        opacity: visible ? 1.0 : 0.0
-        z: theme.spacing.zIndexNotification
-        
-        function hideError() {
-            errorText.text = "";
-        }
-
-        Behavior on opacity {
-            NumberAnimation { duration: theme.spacing.animationMedium }
-        }
-        
-        RowLayout {
-            anchors.fill: parent
-            anchors.margins: theme.spacing.md
-            spacing: theme.spacing.sm
-            
-            // Error icon
-            Text {
-                text: "⚠"
-                font.pixelSize: theme.spacing.iconMd
-                color: theme.colors.error || "#d32f2f"
-            }
-            
-            Label {
-                id: errorText
-                Layout.fillWidth: true
-                wrapMode: Text.WordWrap
-                color: theme.colors.errorContainerOn || "#d32f2f"
-                font: theme.typography.bodyMedium
-                text: ""
-            }
-            
-            Button {
-                text: "×"
-                flat: true
-                implicitWidth: theme.spacing.buttonHeightSmall
-                implicitHeight: theme.spacing.buttonHeightSmall
-                font.pixelSize: theme.spacing.iconSm
-                background: Rectangle {
-                    radius: theme.spacing.radiusSm
-                    color: parent.hovered ? Qt.rgba(0,0,0,0.1) : "transparent"
-                }
-                onClicked: errorBanner.hideError()
-            }
-        }
-        
-        Timer {
-            id: errorTimer
-            interval: 8000  // Increased from 5s to 8s
-            running: errorText.text !== ""
-            onTriggered: errorBanner.hideError()
-        }
-        
-        Connections {
-            target: requestManager
-            function onErrorOccurred(error) {
-                errorText.text = error;
-                errorTimer.restart();
-            }
-        }
-    }
+    // Local banner removed; using app-level ErrorBanner in main.qml only
 } 

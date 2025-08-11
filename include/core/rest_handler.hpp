@@ -29,6 +29,7 @@ public:
     std::future<RequestResult> executeAsync(const RequestConfig& config) override;
     RequestResult execute(const RequestConfig& config) override;
     void cancel() override;
+    void validateConfig(const RequestConfig& config) override { ProtocolHandler::validateConfig(config); }
 
     // SSL configuration using Beast's SSL context
     void setSSLContext(std::shared_ptr<boost::asio::ssl::context> ctx);

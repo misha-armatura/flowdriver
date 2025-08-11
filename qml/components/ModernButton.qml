@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Controls
+import "../theme" as ThemePkg
 
 Button {
     id: control
     
     property string type: "default" // Can be "default", "primary", "error"
-    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : null
+    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
     
     // Button variants
     enum Variant {

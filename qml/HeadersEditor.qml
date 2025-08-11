@@ -2,13 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import FlowDriver.UI 1.0
+import "theme" as ThemePkg
 
 Rectangle {
     id: root
     color: "transparent"
     
-    // Get theme from parent (main.qml)
-    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : null
+    // Get theme from parent or fallback to Theme singleton
+    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
     
     property HeadersModel model: null
     
@@ -36,6 +37,7 @@ Rectangle {
             model: root.model
             spacing: theme.spacing.sm
             clip: true
+            ScrollBar.vertical: ScrollBar { }
             
             delegate: HeaderRow {
                 width: headersList.width

@@ -2,13 +2,14 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import FlowDriver.UI 1.0
+import "theme" as ThemePkg
 
 Rectangle {
     id: root
     color: theme.colors.background
     
-    // Get theme from parent
-    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : null
+    // Get theme from parent or fallback to Theme singleton
+    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
     property ResponseModel responseModel
     property var requestManager: null
     
@@ -198,15 +199,9 @@ Rectangle {
                         // Simple syntax highlighting for JSON
                         textFormat: Text.RichText
                         
-                        Component.onCompleted: {
-                            if (!hasError && contentType === "JSON") {
-                                text = highlightJson(responseText)
-                            }
-                        }
-                        
                         Connections {
                             target: responseModel
-                            function onFormattedBodyChanged() {
+                            function onResponseChanged() {
                                 if (!hasError && contentType === "JSON") {
                                     responseBodyArea.text = highlightJson(responseText)
                                 } else {
@@ -270,7 +265,7 @@ Rectangle {
                     clip: true
                     
                     TextArea {
-                        text: responseModel ? responseModel.rawResponse : ""
+                        text: responseModel ? responseModel.body : ""
                         readOnly: true
                         wrapMode: TextEdit.Wrap
                         selectByMouse: true

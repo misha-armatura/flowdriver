@@ -17,6 +17,9 @@ int main(int argc, char *argv[]) {
     app.setOrganizationName("FlowDriver");
     app.setOrganizationDomain("flowdriver.dev");
     app.setApplicationName("FlowDriver");
+#ifdef FLOWDRIVER_VERSION
+    app.setApplicationVersion(QString::fromUtf8(FLOWDRIVER_VERSION));
+#endif
     
     // Create QML engine
     QQmlApplicationEngine engine;

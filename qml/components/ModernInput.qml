@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Controls
+import "../theme" as ThemePkg
 
 Item {
     id: modernInput
     
-    // Get theme from parent
-    property var theme: parent.theme || null
+    // Get theme from parent or fallback to Theme singleton
+    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
     
     // Public properties
     property alias text: textField.text

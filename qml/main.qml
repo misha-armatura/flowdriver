@@ -158,7 +158,7 @@ ApplicationWindow {
             margins: theme.spacing.md
         }
         z: theme.spacing.zIndexNotification
-        autoHideDelay: 5000 // Auto-hide after 5 seconds
+        autoHideDelay: 4000 // Auto-hide faster to avoid overlap
     }
     
     // Models for data binding
@@ -241,7 +241,7 @@ ApplicationWindow {
             Item { Layout.fillWidth: true }
             
             Text {
-                text: `v1.0.0`
+                text: app.applicationVersion && app.applicationVersion.length > 0 ? `v${app.applicationVersion}` : ""
                 font: theme.typography.bodySmall
                 color: theme.colors.surfaceVariantText
             }

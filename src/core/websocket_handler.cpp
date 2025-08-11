@@ -77,9 +77,12 @@ public:
                 SSL_set_tlsext_host_name(ws->next_layer().native_handle(), host.c_str());
                 
                 // Connect
-                beast::get_lowest_layer(*ws).connect(results);
+                auto& lowest = beast::get_lowest_layer(*ws);
+                if (config.timeout.count() > 0) lowest.expires_after(config.timeout);
+                lowest.connect(results);
                 
                 // SSL handshake
+                if (config.timeout.count() > 0) lowest.expires_after(config.timeout);
                 ws->next_layer().handshake(ssl::stream_base::client);
                 
                 // WebSocket handshake
@@ -93,13 +96,16 @@ public:
                         }
                     }));
                 
+                if (config.timeout.count() > 0) lowest.expires_after(config.timeout);
                 ws->handshake(host, target);
                 ws_ = std::move(ws);
             } else {
                 auto ws = std::make_unique<websocket::stream<beast::tcp_stream>>(ioc_);
                 
                 // Connect
-                beast::get_lowest_layer(*ws).connect(results);
+                auto& lowest = beast::get_lowest_layer(*ws);
+                if (config.timeout.count() > 0) lowest.expires_after(config.timeout);
+                lowest.connect(results);
                 
                 // WebSocket handshake
                 std::cout << "Attempting WebSocket handshake to: " << host << target << std::endl;
@@ -119,6 +125,7 @@ public:
                     }));
                 
                 beast::error_code ec;
+                if (config.timeout.count() > 0) lowest.expires_after(config.timeout);
                 ws->handshake(host, target, ec);
                 if (ec) {
                     std::string error_msg = std::string("WebSocket handshake failed: ") + ec.message();
@@ -153,7 +160,13 @@ public:
         }
 
         try {
+            // Apply write timeout if provided
             std::visit([&config](auto& ws) {
+                if constexpr (std::is_same_v<std::remove_reference_t<decltype(*ws)>, websocket::stream<beast::tcp_stream>>) {
+                    if (config.timeout.count() > 0) ws->next_layer().expires_after(config.timeout);
+                } else {
+                    if (config.timeout.count() > 0) beast::get_lowest_layer(ws->next_layer()).expires_after(config.timeout);
+                }
                 if (!config.body.empty()) {
                     ws->write(boost::asio::buffer(config.body));
                 } else {
@@ -163,6 +176,11 @@ public:
 
             beast::flat_buffer buffer;
             std::visit([&buffer](auto& ws) {
+                // Apply read timeout if provided
+                if constexpr (std::is_same_v<std::remove_reference_t<decltype(*ws)>, websocket::stream<beast::tcp_stream>>) {
+                    // tcp_stream has expires_after
+                    // Note: read timeout managed by underlying tcp stream
+                }
                 ws->read(buffer);
             }, ws_);
 
@@ -171,6 +189,9 @@ public:
             result.body = beast::buffers_to_string(buffer.data());
             return result;
         } catch (const boost::system::system_error& e) {
+            if (e.code() == net::error::timed_out) {
+                throw Error(ErrorCode::TIMEOUT, e.what());
+            }
             throw Error(ErrorCode::NETWORK_ERROR, e.what());
         }
     }

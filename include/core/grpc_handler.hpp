@@ -48,6 +48,7 @@ public:
     RequestResult execute(const RequestConfig& config) override;
     void cancel() override;
     std::future<RequestResult> executeAsync(const RequestConfig& config) override;
+    void validateConfig(const RequestConfig& config) override { /* validated in execute */ }
 
 private:
     class ErrorCollector : public google::protobuf::compiler::MultiFileErrorCollector {

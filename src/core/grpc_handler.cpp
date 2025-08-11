@@ -205,6 +205,10 @@ void GrpcHandler::createChannel() {
 RequestResult GrpcHandler::execute(const RequestConfig& config) {
     RequestResult result;
     try {
+        // Validation and deadline
+        if (config.url.empty()) {
+            throw Error(ErrorCode::INVALID_ARGUMENT, "gRPC endpoint is empty");
+        }
         if (!m_current_method) {
             throw Error(ErrorCode::INVALID_ARGUMENT, "No method selected");
         }
@@ -225,6 +229,11 @@ RequestResult GrpcHandler::execute(const RequestConfig& config) {
 void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& result) {
     try {
         grpc::ClientContext context;
+        // Apply deadline from RequestConfig.timeout
+        if (config.timeout.count() > 0) {
+            auto deadline = std::chrono::system_clock::now() + std::chrono::milliseconds(config.timeout.count());
+            context.set_deadline(deadline);
+        }
         std::string method_name = "/" + m_current_service->full_name() + "/" + m_current_method->name();
         
         qDebug() << "Executing gRPC method:" << QString::fromStdString(method_name);
@@ -304,6 +313,9 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
         } else {
             result.error = grpc_status.error_message();
             result.status_code = static_cast<int>(grpc_status.error_code());
+            if (grpc_status.error_code() == grpc::StatusCode::DEADLINE_EXCEEDED) {
+                throw Error(ErrorCode::TIMEOUT, result.error);
+            }
         }
         
         delete request;

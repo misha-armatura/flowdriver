@@ -1,11 +1,12 @@
 import QtQuick
 import QtQuick.Controls
+import "../theme" as ThemePkg
 
 Rectangle {
     id: errorBanner
     
-    // Get theme from parent
-    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : null
+    // Get theme from parent or fallback to Theme singleton
+    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
     
     // Public properties
     property bool isVisible: false
