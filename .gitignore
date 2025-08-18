@@ -33,3 +33,5 @@ cmake/*
 *.exe
 *.out
 *.app
+
+screenshots/
