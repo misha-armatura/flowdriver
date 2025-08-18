@@ -2,6 +2,7 @@
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlContext>
 #include <QtQml/qqmlregistration.h>
+#include <QtQuickControls2/QQuickStyle>
 #include "models/workspace_model.hpp"
 #include "models/request_manager.hpp"
 #include "models/auth_model.hpp"
@@ -11,6 +12,9 @@
 #include "models/response_model.hpp"
 
 int main(int argc, char *argv[]) {
+    // Force Qt to use Basic style for full customization
+    QQuickStyle::setStyle("Basic");
+    
     QGuiApplication app(argc, argv);
     
     // Set application info

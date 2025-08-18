@@ -259,11 +259,11 @@ Item {
         return theme.colors.surfaceVariantText
     }
     
-    function focus() {
+    function focusField() {
         textField.forceActiveFocus()
     }
     
-    function clear() {
+    function clearText() {
         textField.clear()
     }
 } 

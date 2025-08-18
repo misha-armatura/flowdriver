@@ -1,12 +1,8 @@
 import QtQuick
 import QtQuick.Controls
-import "../theme" as ThemePkg
 
 Rectangle {
     id: errorBanner
-    
-    // Get theme from parent or fallback to Theme singleton
-    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
     
     // Public properties
     property bool isVisible: false
@@ -25,9 +21,9 @@ Rectangle {
     }
     
     // Sizing
-    implicitHeight: isVisible ? (contentColumn.implicitHeight + theme.spacing.md * 2) : 0
+    implicitHeight: isVisible ? (contentColumn.implicitHeight + 32) : 0
     visible: isVisible
-    radius: theme.spacing.radiusSm
+    radius: 8
     
     // Background color based on severity
     color: getSeverityColor()
@@ -37,7 +33,7 @@ Rectangle {
     // Smooth height animation
     Behavior on implicitHeight {
         NumberAnimation {
-            duration: theme.spacing.animationMedium
+            duration: 300
             easing.type: Easing.OutCubic
         }
     }
@@ -47,7 +43,7 @@ Rectangle {
         y: isVisible ? 0 : -errorBanner.height
         Behavior on y {
             NumberAnimation {
-                duration: theme.spacing.animationMedium
+                duration: 300
                 easing.type: Easing.OutCubic
             }
         }
@@ -68,14 +64,16 @@ Rectangle {
             left: parent.left
             right: dismissible ? closeButton.left : parent.right
             top: parent.top
-            margins: theme.spacing.md
+            margins: 16
         }
-        spacing: theme.spacing.xs
+        spacing: 4
         
         // Title
         Text {
             text: title
-            font: theme.typography.titleSmall
+            font.pixelSize: 14
+            font.weight: Font.Medium
+            font.family: "Inter"
             color: getSeverityTextColor()
             visible: title !== ""
         }
@@ -83,7 +81,8 @@ Rectangle {
         // Message
         Text {
             text: message
-            font: theme.typography.bodyMedium
+            font.pixelSize: 14
+            font.family: "Inter"
             color: getSeverityTextColor()
             wrapMode: Text.Wrap
             width: parent.width
@@ -96,15 +95,15 @@ Rectangle {
         anchors {
             right: parent.right
             top: parent.top
-            margins: theme.spacing.sm
+            margins: 8
         }
-        width: theme.spacing.iconMd
-        height: theme.spacing.iconMd
+        width: 24
+        height: 24
         visible: dismissible
         
         background: Rectangle {
             color: "transparent"
-            radius: theme.spacing.radiusSm
+            radius: 4
             
             Rectangle {
                 anchors.fill: parent
@@ -113,7 +112,7 @@ Rectangle {
                 radius: parent.radius
                 
                 Behavior on opacity {
-                    NumberAnimation { duration: theme.spacing.animationFast }
+                    NumberAnimation { duration: 150 }
                 }
             }
         }
@@ -133,28 +132,28 @@ Rectangle {
     // Utility functions
     function getSeverityColor() {
         switch(severity) {
-            case ErrorBanner.Severity.Info: return theme.colors.infoContainer
-            case ErrorBanner.Severity.Warning: return theme.colors.warningContainer
-            case ErrorBanner.Severity.Success: return theme.colors.successContainer
-            default: return theme.colors.errorContainer // Error
+            case ErrorBanner.Severity.Info: return "#E3F2FD"      // Light blue
+            case ErrorBanner.Severity.Warning: return "#FFF3E0"   // Light orange
+            case ErrorBanner.Severity.Success: return "#E8F5E8"   // Light green
+            default: return "#FFEBEE" // Light red for Error
         }
     }
     
     function getSeverityBorderColor() {
         switch(severity) {
-            case ErrorBanner.Severity.Info: return theme.colors.info
-            case ErrorBanner.Severity.Warning: return theme.colors.warning
-            case ErrorBanner.Severity.Success: return theme.colors.success
-            default: return theme.colors.error // Error
+            case ErrorBanner.Severity.Info: return "#2196F3"      // Blue
+            case ErrorBanner.Severity.Warning: return "#FF9800"   // Orange
+            case ErrorBanner.Severity.Success: return "#4CAF50"   // Green
+            default: return "#F44336" // Red for Error
         }
     }
     
     function getSeverityTextColor() {
         switch(severity) {
-            case ErrorBanner.Severity.Info: return theme.colors.infoContainerText
-            case ErrorBanner.Severity.Warning: return theme.colors.warningContainerText
-            case ErrorBanner.Severity.Success: return theme.colors.successContainerText
-            default: return theme.colors.errorContainerText // Error
+            case ErrorBanner.Severity.Info: return "#0D47A1"      // Dark blue
+            case ErrorBanner.Severity.Warning: return "#E65100"   // Dark orange
+            case ErrorBanner.Severity.Success: return "#1B5E20"   // Dark green
+            default: return "#B71C1C" // Dark red for Error
         }
     }
     

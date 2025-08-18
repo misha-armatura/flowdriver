@@ -13,8 +13,7 @@ set(CMAKE_AUTOUIC ON)
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 # Dependencies
-find_package(Qt6 REQUIRED COMPONENTS Quick Core Network WebSockets Gui Qml)
-find_package(Protobuf REQUIRED)
+find_package(Qt6 REQUIRED COMPONENTS Quick Core Network WebSockets Gui Qml QuickControls2)
 find_package(gRPC CONFIG REQUIRED)
 find_package(absl REQUIRED COMPONENTS
     base
@@ -43,7 +42,7 @@ add_custom_command(
         "${PROTO_SRC_DIR}/flowdriver.pb.h"
         "${PROTO_SRC_DIR}/flowdriver.grpc.pb.cc"
         "${PROTO_SRC_DIR}/flowdriver.grpc.pb.h"
-    COMMAND ${Protobuf_PROTOC_EXECUTABLE}
+    COMMAND $<TARGET_FILE:protobuf::protoc>
         --grpc_out="${PROTO_SRC_DIR}"
         --cpp_out="${PROTO_SRC_DIR}"
         -I "${CMAKE_CURRENT_SOURCE_DIR}/proto"
@@ -62,7 +61,7 @@ target_link_libraries(flowdriver_proto
     PUBLIC
     protobuf::libprotobuf
     gRPC::grpc++
-    grpc++_reflection
+    gRPC::grpc++_reflection
     absl::base
     absl::strings
     absl::str_format
@@ -78,13 +77,23 @@ target_include_directories(flowdriver_proto
 # Add the cmake modules directory to the search path
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
-# Now find ZeroMQ
 find_package(ZeroMQ QUIET)
 
 if(NOT ZeroMQ_FOUND)
     # Try pkg-config if find_package fails
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(ZMQ REQUIRED libzmq>=4.0.0)
+endif()
+
+find_path(CPPZMQ_INCLUDE_DIR NAMES zmq.hpp
+    HINTS /opt/homebrew/include /usr/local/include /usr/include)
+if(NOT CPPZMQ_INCLUDE_DIR)
+    message(WARNING "cppzmq header 'zmq.hpp' not found. Install via Homebrew: brew install cppzmq")
+endif()
+
+# On macOS/Homebrew, help the linker find libzmq if no imported target is available
+if(APPLE AND NOT TARGET libzmq AND NOT TARGET ZeroMQ::ZeroMQ)
+    link_directories(/opt/homebrew/opt/zeromq/lib)
 endif()
 
 # Core library
@@ -109,7 +118,6 @@ add_library(flowdriver_core STATIC
 target_link_libraries(flowdriver_core
     PUBLIC
     flowdriver_proto
-    zmq
     Qt6::Core
     Qt6::Network
     Qt6::WebSockets
@@ -122,11 +130,19 @@ target_link_libraries(flowdriver_core
     OpenSSL::Crypto
 )
 
+# If ZeroMQ imported target exists, use it; else fall back to plain 'zmq'
+if(TARGET ZeroMQ::ZeroMQ)
+    target_link_libraries(flowdriver_core PUBLIC ZeroMQ::ZeroMQ)
+else()
+    target_link_libraries(flowdriver_core PUBLIC zmq)
+endif()
+
 target_include_directories(flowdriver_core
     PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${PROTO_SRC_DIR}
     ${ZeroMQ_INCLUDE_DIRS}
+    ${CPPZMQ_INCLUDE_DIR}
     ${OPENSSL_INCLUDE_DIR}
     ${Boost_INCLUDE_DIRS}
     ${CMAKE_CURRENT_BINARY_DIR}
@@ -161,9 +177,6 @@ target_include_directories(flowdriver_models
     PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_BINARY_DIR}
-    /usr/include/x86_64-linux-gnu/qt6
-    /usr/include/x86_64-linux-gnu/qt6/QtCore
-    /usr/include/x86_64-linux-gnu/qt6/QtQml
     ${Qt6Core_INCLUDE_DIRS}
     ${Qt6Quick_INCLUDE_DIRS}
     ${Qt6Gui_INCLUDE_DIRS}
@@ -187,6 +200,11 @@ add_executable(flowdriver
     qml/qml.qrc
 )
 
+# Place the executable under bin/ to avoid name clashes with generated dirs
+set_target_properties(flowdriver PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+)
+
 target_include_directories(flowdriver
     PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -202,6 +220,7 @@ target_link_libraries(flowdriver
     Qt6::Quick
     Qt6::Gui
     Qt6::Qml
+    Qt6::QuickControls2
     protobuf::libprotobuf
     gRPC::grpc++
     zmq
@@ -235,6 +254,14 @@ qt_add_qml_module(flowdriver
         qml/components/ModernInput.qml
         qml/components/ErrorBanner.qml
         qml/components/LoadingOverlay.qml
+        qml/components/AppButton.qml
+        qml/components/AppTextField.qml
+        qml/components/AppCard.qml
+        qml/components/AppComboBox.qml
+        qml/components/AppDialog.qml
+        qml/components/SimpleAppComboBox.qml
+        qml/components/SimpleAppTextField.qml
+        qml/components/SimpleAppButton.qml
         qml/components/qmldir
         qml/theme/Colors.qml
         qml/theme/Spacing.qml
@@ -244,6 +271,7 @@ qt_add_qml_module(flowdriver
     RESOURCES
         qml/icons/settings.svg
         qml/icons/add.svg
+        qtquickcontrols2.conf
     IMPORT_PATH
         ${CMAKE_CURRENT_SOURCE_DIR}/qml
         ${CMAKE_CURRENT_SOURCE_DIR}/qml/theme

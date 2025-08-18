@@ -14,8 +14,12 @@ namespace flowdriver {
 
 using json = nlohmann::json;
 
-void GrpcHandler::ErrorCollector::AddError(const std::string& filename, int line, int column, const std::string& message) {
-    qDebug() << "Proto Error:" << QString::fromStdString(filename) << "line" << line << "column" << column << QString::fromStdString(message);
+void GrpcHandler::ErrorCollector::RecordError(absl::string_view filename, int line, int column, absl::string_view message) {
+    qDebug() << "Proto Error:" 
+             << QString::fromUtf8(filename.data(), static_cast<int>(filename.size()))
+             << "line" << line 
+             << "column" << column 
+             << QString::fromUtf8(message.data(), static_cast<int>(message.size()));
 }
 
 GrpcHandler::GrpcHandler(QObject* parent) 
@@ -23,11 +27,17 @@ GrpcHandler::GrpcHandler(QObject* parent)
     , m_source_tree(std::make_unique<google::protobuf::compiler::DiskSourceTree>())
     , m_error_collector(std::make_unique<ErrorCollector>())
     , m_message_factory(std::make_unique<google::protobuf::DynamicMessageFactory>())
+    , m_streaming_cq(std::make_unique<grpc::CompletionQueue>())
 {
     m_importer = std::make_unique<google::protobuf::compiler::Importer>(m_source_tree.get(), m_error_collector.get());
 }
 
-GrpcHandler::~GrpcHandler() = default;
+GrpcHandler::~GrpcHandler() {
+    // Cancel any active streaming
+    if (m_streaming_active.load()) {
+        cancelStream();
+    }
+}
 
 void GrpcHandler::loadProtoFile(const std::string& path) {
     try {
@@ -220,9 +230,11 @@ RequestResult GrpcHandler::execute(const RequestConfig& config) {
         executeMethod(config, result);
         return result;
     } catch (const Error& e) {
+        qDebug() << "GrpcHandler error:" << QString::fromStdString(e.what());
         throw;
     } catch (const std::exception& e) {
-        throw Error(ErrorCode::INTERNAL_ERROR, std::string("gRPC call failed: ") + e.what());
+        qDebug() << "Unexpected error in GrpcHandler:" << e.what();
+        throw Error(ErrorCode::INTERNAL_ERROR, std::string("gRPC execution failed: ") + e.what());
     }
 }
 
@@ -254,7 +266,7 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
         
         // Parse request JSON
         std::string json_request = config.body.empty() ? "{}" : config.body; // Use empty object if no body
-        auto status = google::protobuf::util::JsonStringToMessage(json_request, request);
+        auto status = google::protobuf::json::JsonStringToMessage(json_request, request);
         if (!status.ok()) {
             std::string error_msg = "Failed to parse request JSON: ";
             error_msg += status.ToString();
@@ -298,12 +310,12 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
                 throw Error(ErrorCode::INVALID_ARGUMENT, "Failed to parse response");
             }
             
-            google::protobuf::util::JsonPrintOptions options;
+            google::protobuf::json::PrintOptions options;
             options.add_whitespace = true;
-            options.always_print_primitive_fields = true;
+            options.always_print_fields_with_no_presence = true;
             
             std::string response_json;
-            status = google::protobuf::util::MessageToJsonString(*response, &response_json, options);
+            status = google::protobuf::json::MessageToJsonString(*response, &response_json, options);
             if (!status.ok()) {
                 throw Error(ErrorCode::INVALID_ARGUMENT, "Failed to convert response to JSON");
             }
@@ -373,8 +385,10 @@ std::string GrpcHandler::serializeRequest(const std::string& json_request) {
         );
         
         // Convert JSON to protobuf
-        std::string err;
-        google::protobuf::util::JsonStringToMessage(json_obj.dump(), request.get());
+        auto status = google::protobuf::json::JsonStringToMessage(json_obj.dump(), request.get());
+        if (!status.ok()) {
+            throw Error(ErrorCode::PARSE_ERROR, "Failed to convert JSON to protobuf: " + std::string(status.message()));
+        }
         
         // Serialize to protobuf format
         std::string serialized;
@@ -387,10 +401,13 @@ std::string GrpcHandler::serializeRequest(const std::string& json_request) {
 
 std::string GrpcHandler::deserializeResponse(const google::protobuf::Message* response) {
     std::string json_string;
-    google::protobuf::util::JsonPrintOptions options;
+    google::protobuf::json::PrintOptions options;
     options.add_whitespace = true;
-    options.always_print_primitive_fields = true;
-    google::protobuf::util::MessageToJsonString(*response, &json_string, options);
+    options.always_print_fields_with_no_presence = true;
+    auto status = google::protobuf::json::MessageToJsonString(*response, &json_string, options);
+    if (!status.ok()) {
+        throw Error(ErrorCode::PARSE_ERROR, "Failed to convert response to JSON: " + std::string(status.message()));
+    }
     
     try {
         // Parse and re-serialize to ensure proper formatting
@@ -399,6 +416,168 @@ std::string GrpcHandler::deserializeResponse(const google::protobuf::Message* re
     } catch (const json::parse_error& e) {
         throw Error(ErrorCode::PARSE_ERROR, "Failed to format response JSON: " + std::string(e.what()));
     }
+}
+
+GrpcStreamType GrpcHandler::determineStreamType(const google::protobuf::MethodDescriptor* method) const {
+    if (!method) {
+        return GrpcStreamType::UNARY;
+    }
+    
+    bool client_streaming = method->client_streaming();
+    bool server_streaming = method->server_streaming();
+    
+    if (client_streaming && server_streaming) {
+        return GrpcStreamType::BIDIRECTIONAL;
+    } else if (client_streaming) {
+        return GrpcStreamType::CLIENT_STREAMING;
+    } else if (server_streaming) {
+        return GrpcStreamType::SERVER_STREAMING;
+    } else {
+        return GrpcStreamType::UNARY;
+    }
+}
+
+GrpcStreamType GrpcHandler::getMethodStreamType(const std::string& service, const std::string& method) const {
+    if (!m_current_file) {
+        return GrpcStreamType::UNARY;
+    }
+    
+    // Find service descriptor
+    const google::protobuf::ServiceDescriptor* service_desc = m_current_file->FindServiceByName(service);
+    if (!service_desc) {
+        // Try with package name
+        std::string package = m_current_file->package();
+        if (!package.empty()) {
+            std::string full_name = package + "." + service;
+            service_desc = m_current_file->FindServiceByName(full_name);
+        }
+    }
+    
+    if (!service_desc) {
+        return GrpcStreamType::UNARY;
+    }
+    
+    // Find method descriptor
+    const google::protobuf::MethodDescriptor* method_desc = service_desc->FindMethodByName(method);
+    if (!method_desc) {
+        return GrpcStreamType::UNARY;
+    }
+    
+    return determineStreamType(method_desc);
+}
+
+QString GrpcHandler::getMethodStreamTypeString(const std::string& service, const std::string& method) const {
+    GrpcStreamType type = getMethodStreamType(service, method);
+    switch (type) {
+        case GrpcStreamType::UNARY:
+            return "🔄 Unary";
+        case GrpcStreamType::SERVER_STREAMING:
+            return "📥 Server Streaming";
+        case GrpcStreamType::CLIENT_STREAMING:
+            return "📤 Client Streaming";
+        case GrpcStreamType::BIDIRECTIONAL:
+            return "🔄 Bidirectional";
+        default:
+            return "🔄 Unary";
+    }
+}
+
+void GrpcHandler::startServerStreaming(const RequestConfig& config) {
+    if (!m_current_method || !m_generic_stub) {
+        emit streamError("No method or stub configured");
+        return;
+    }
+    
+    if (m_streaming_active.load()) {
+        emit streamError("Streaming already active");
+        return;
+    }
+    
+    m_streaming_active = true;
+    m_streaming_thread = std::make_unique<std::thread>([this, config]() {
+        handleServerStreaming(config);
+    });
+}
+
+void GrpcHandler::startClientStreaming(const RequestConfig& config) {
+    if (!m_current_method || !m_generic_stub) {
+        emit streamError("No method or stub configured");
+        return;
+    }
+    
+    if (m_streaming_active.load()) {
+        emit streamError("Streaming already active");
+        return;
+    }
+    
+    m_streaming_active = true;
+    m_streaming_thread = std::make_unique<std::thread>([this, config]() {
+        handleClientStreaming(config);
+    });
+}
+
+void GrpcHandler::startBidirectionalStreaming(const RequestConfig& config) {
+    if (!m_current_method || !m_generic_stub) {
+        emit streamError("No method or stub configured");
+        return;
+    }
+    
+    if (m_streaming_active.load()) {
+        emit streamError("Streaming already active");
+        return;
+    }
+    
+    m_streaming_active = true;
+    m_streaming_thread = std::make_unique<std::thread>([this, config]() {
+        handleBidirectionalStreaming(config);
+    });
+}
+
+void GrpcHandler::sendStreamMessage(const std::string& message) {
+    // TODO: Implement stream message sending
+    emit streamError("Stream message sending not yet implemented for GenericStub");
+}
+
+void GrpcHandler::finishClientStream() {
+    // TODO: Implement client stream finishing
+    emit streamError("Client stream finishing not yet implemented for GenericStub");
+}
+
+void GrpcHandler::cancelStream() {
+    m_streaming_active = false;
+    
+    if (m_streaming_thread && m_streaming_thread->joinable()) {
+        m_streaming_thread->join();
+    }
+    
+    m_async_reader.reset();
+    m_async_writer.reset();
+    m_async_bidi.reset();
+    
+    emit streamFinished();
+}
+
+void GrpcHandler::handleServerStreaming(const RequestConfig& config) {
+    // TODO: Implement server streaming with GenericStub
+    // Note: GenericStub doesn't directly support streaming, this requires
+    // a more complex implementation with typed stubs or custom protobuf handling
+    emit streamError("Server streaming not yet implemented for GenericStub");
+    m_streaming_active = false;
+    emit streamFinished();
+}
+
+void GrpcHandler::handleClientStreaming(const RequestConfig& config) {
+    // TODO: Implement client streaming with GenericStub
+    emit streamError("Client streaming not yet implemented for GenericStub");
+    m_streaming_active = false;
+    emit streamFinished();
+}
+
+void GrpcHandler::handleBidirectionalStreaming(const RequestConfig& config) {
+    // TODO: Implement bidirectional streaming with GenericStub
+    emit streamError("Bidirectional streaming not yet implemented for GenericStub");
+    m_streaming_active = false;
+    emit streamFinished();
 }
 
 } // namespace flowdriver 

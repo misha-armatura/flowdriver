@@ -4,80 +4,80 @@ import QtQuick
 QtObject {
     id: colors
     
-    // Primary Brand Colors
-    property color primary: "#6200EA"
-    property color primaryVariant: "#3700B3"
-    property color secondary: "#03DAC6"
-    property color secondaryVariant: "#018786"
+    // Primary Brand Colors - Green Apple Style
+    property color primary: "#34C759"          // Apple Green
+    property color primaryVariant: "#30D158"   // Light Green
+    property color secondary: "#00C7BE"        // Teal
+    property color secondaryVariant: "#64D2FF" // Light Blue
     
-    // Surface Colors
-    property color background: "#FFFFFF"
-    property color surface: "#FFFFFF" 
-    property color surfaceVariant: "#F5F5F5"
-    property color surfaceContainer: "#FAFAFA"
+    // Surface Colors - Clean White Theme
+    property color background: "#FFFFFF"       // Pure White
+    property color surface: "#FFFFFF"          // Pure White
+    property color surfaceVariant: "#F2F2F7"   // iOS Gray 6
+    property color surfaceContainer: "#F9F9F9" // Very Light Gray
     
     // Content Colors
-    property color primaryText: "#FFFFFF"
-    property color secondaryText: "#000000"
-    property color backgroundText: "#1C1B1F"
-    property color surfaceText: "#1C1B1F"
-    property color surfaceVariantText: "#49454F"
+    property color primaryText: "#FFFFFF"      // White on green
+    property color secondaryText: "#000000"    // Black text
+    property color backgroundText: "#000000"   // Black on white
+    property color surfaceText: "#000000"      // Black text
+    property color surfaceVariantText: "#8E8E93" // iOS Gray 3
     
-    // State Colors
-    property color error: "#B3261E"
-    property color errorContainer: "#F9DEDC"
-    property color errorText: "#FFFFFF"
-    property color errorContainerText: "#410E0B"
+    // State Colors - Apple System Colors
+    property color error: "#FF453A"           // Apple Red
+    property color errorContainer: "#FFE5E5"  // Light Red Background
+    property color errorText: "#FFFFFF"       // White on red
+    property color errorContainerText: "#FF453A" // Red text on light background
     
     // Additional error color property for compatibility
-    property color errorContainerOn: "#410E0B"
+    property color errorContainerOn: "#FF453A"
     
-    property color warning: "#F57C00"
-    property color warningContainer: "#FFF3E0"
-    property color warningText: "#FFFFFF"
-    property color warningContainerText: "#E65100"
+    property color warning: "#FF9F0A"         // Apple Orange
+    property color warningContainer: "#FFF4E5" // Light Orange Background
+    property color warningText: "#FFFFFF"     // White on orange
+    property color warningContainerText: "#FF9F0A" // Orange text
     
-    property color success: "#2E7D32"
-    property color successContainer: "#E8F5E8"
-    property color successText: "#FFFFFF"
-    property color successContainerText: "#1B5E20"
+    property color success: "#34C759"         // Apple Green (same as primary)
+    property color successContainer: "#E8F8EA" // Light Green Background
+    property color successText: "#FFFFFF"     // White on green
+    property color successContainerText: "#34C759" // Green text
     
-    property color info: "#1976D2"
-    property color infoContainer: "#E3F2FD"
-    property color infoText: "#FFFFFF"
-    property color infoContainerText: "#0D47A1"
+    property color info: "#007AFF"            // Apple Blue
+    property color infoContainer: "#E5F1FF"   // Light Blue Background
+    property color infoText: "#FFFFFF"        // White on blue
+    property color infoContainerText: "#007AFF" // Blue text
     
-    // Border & Outline Colors
-    property color outline: "#79747E"
-    property color outlineVariant: "#CAC4D0"
+    // Border & Outline Colors - Apple Style
+    property color outline: "#C7C7CC"          // iOS Separator
+    property color outlineVariant: "#E5E5EA"   // iOS Gray 5
     
     // Component Specific Colors
-    property color inputBackground: "#F8F9FA"
-    property color inputBorder: "#E0E0E0"
-    property color inputBorderFocused: "#6200EA"
-    property color inputText: "#1C1B1F"
-    property color inputPlaceholder: "#757575"
+    property color inputBackground: "#FFFFFF"  // Pure white inputs
+    property color inputBorder: "#E5E5EA"      // Light gray border
+    property color inputBorderFocused: "#34C759" // Green focus
+    property color inputText: "#000000"        // Black text
+    property color inputPlaceholder: "#8E8E93" // Gray placeholder
     
-    property color buttonPrimary: "#6200EA"
-    property color buttonSecondary: "#E8DEF8"
+    property color buttonPrimary: "#34C759"    // Green primary button
+    property color buttonSecondary: "#F2F2F7"  // Light gray secondary
     property color buttonOutline: "transparent"
-    property color buttonText: "#1C1B1F"
+    property color buttonText: "#000000"       // Black text for secondary
     
-    property color cardBackground: "#FFFFFF"
-    property color cardElevation: "#0000001A"
+    property color cardBackground: "#FFFFFF"   // Pure white cards
+    property color cardElevation: "#00000008"  // Subtle shadow
     
-    // Protocol Status Colors
-    property color restColor: "#4CAF50"
-    property color grpcColor: "#2196F3"
-    property color websocketColor: "#FF9800"
-    property color zeromqColor: "#9C27B0"
+    // Protocol Status Colors - Apple Inspired
+    property color restColor: "#34C759"        // Green
+    property color grpcColor: "#007AFF"        // Blue
+    property color websocketColor: "#FF9F0A"   // Orange
+    property color zeromqColor: "#AF52DE"      // Purple
     
-    // HTTP Status Colors
-    property color http1xx: "#1976D2"
-    property color http2xx: "#2E7D32"
-    property color http3xx: "#F57C00"
-    property color http4xx: "#B3261E"
-    property color http5xx: "#D32F2F"
+    // HTTP Status Colors - Apple System Colors
+    property color http1xx: "#007AFF"          // Blue for informational
+    property color http2xx: "#34C759"          // Green for success
+    property color http3xx: "#FF9F0A"          // Orange for redirection
+    property color http4xx: "#FF453A"          // Red for client error
+    property color http5xx: "#FF453A"          // Red for server error
     
     // Dark Theme Support (can be toggled)
     property bool isDarkTheme: false

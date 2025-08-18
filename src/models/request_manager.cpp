@@ -577,6 +577,7 @@ void RequestManager::setGrpcMethod(const QString& method) {
         m_currentGrpcMethod = method;
         if (m_grpcHandler) {
             m_grpcHandler->setMethod(method.toStdString());
+            emit currentMethodStreamTypeChanged();
         }
     }
 }
@@ -710,6 +711,208 @@ Q_INVOKABLE void RequestManager::saveResponseToFile(const QString& filePath, con
 
 void RequestManager::clearMessages() {
     emit messagesCleared();
+}
+
+// Streaming implementation
+void RequestManager::startGrpcServerStreaming(const QString& requestBody) {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    if (m_grpcStreamingActive) {
+        emit errorOccurred("gRPC streaming already active");
+        return;
+    }
+    
+    try {
+        m_isLoading = true;
+        emit loadingChanged();
+        m_grpcStreamingActive = true;
+        emit grpcStreamingActiveChanged();
+        
+        // Prepare config
+        RequestConfig config;
+        config.body = requestBody.toStdString();
+        config.timeout = std::chrono::milliseconds(30000); // 30 second timeout
+        
+        // Connect signals if not already connected
+        connectGrpcStreamingSignals();
+        
+        m_grpcHandler->startServerStreaming(config);
+    } catch (const std::exception& e) {
+        m_isLoading = false;
+        emit loadingChanged();
+        m_grpcStreamingActive = false;
+        emit grpcStreamingActiveChanged();
+        emit errorOccurred("Failed to start server streaming: " + QString::fromStdString(e.what()));
+    }
+}
+
+void RequestManager::startGrpcClientStreaming() {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    if (m_grpcStreamingActive) {
+        emit errorOccurred("gRPC streaming already active");
+        return;
+    }
+    
+    try {
+        m_isLoading = true;
+        emit loadingChanged();
+        m_grpcStreamingActive = true;
+        emit grpcStreamingActiveChanged();
+        
+        // Prepare config
+        RequestConfig config;
+        config.timeout = std::chrono::milliseconds(30000); // 30 second timeout
+        
+        // Connect signals if not already connected
+        connectGrpcStreamingSignals();
+        
+        m_grpcHandler->startClientStreaming(config);
+    } catch (const std::exception& e) {
+        m_isLoading = false;
+        emit loadingChanged();
+        m_grpcStreamingActive = false;
+        emit grpcStreamingActiveChanged();
+        emit errorOccurred("Failed to start client streaming: " + QString::fromStdString(e.what()));
+    }
+}
+
+void RequestManager::startGrpcBidirectionalStreaming() {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    if (m_grpcStreamingActive) {
+        emit errorOccurred("gRPC streaming already active");
+        return;
+    }
+    
+    try {
+        m_isLoading = true;
+        emit loadingChanged();
+        m_grpcStreamingActive = true;
+        emit grpcStreamingActiveChanged();
+        
+        // Prepare config
+        RequestConfig config;
+        config.timeout = std::chrono::milliseconds(30000); // 30 second timeout
+        
+        // Connect signals if not already connected
+        connectGrpcStreamingSignals();
+        
+        m_grpcHandler->startBidirectionalStreaming(config);
+    } catch (const std::exception& e) {
+        m_isLoading = false;
+        emit loadingChanged();
+        m_grpcStreamingActive = false;
+        emit grpcStreamingActiveChanged();
+        emit errorOccurred("Failed to start bidirectional streaming: " + QString::fromStdString(e.what()));
+    }
+}
+
+void RequestManager::sendGrpcStreamMessage(const QString& message) {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    if (!m_grpcStreamingActive) {
+        emit errorOccurred("No active gRPC stream");
+        return;
+    }
+    
+    try {
+        m_grpcHandler->sendStreamMessage(message.toStdString());
+        emit messageSent(message);
+    } catch (const std::exception& e) {
+        emit errorOccurred("Failed to send stream message: " + QString::fromStdString(e.what()));
+    }
+}
+
+void RequestManager::finishGrpcClientStream() {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    try {
+        m_grpcHandler->finishClientStream();
+    } catch (const std::exception& e) {
+        emit errorOccurred("Failed to finish client stream: " + QString::fromStdString(e.what()));
+    }
+}
+
+void RequestManager::cancelGrpcStream() {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    try {
+        m_grpcHandler->cancelStream();
+        m_isLoading = false;
+        emit loadingChanged();
+        m_grpcStreamingActive = false;
+        emit grpcStreamingActiveChanged();
+    } catch (const std::exception& e) {
+        emit errorOccurred("Failed to cancel stream: " + QString::fromStdString(e.what()));
+    }
+}
+
+QString RequestManager::getMethodStreamType(const QString& service, const QString& method) const {
+    if (!m_grpcHandler) {
+        return "🔄 Unary";
+    }
+    
+    try {
+        return m_grpcHandler->getMethodStreamTypeString(service.toStdString(), method.toStdString());
+    } catch (const std::exception& e) {
+        qDebug() << "Failed to get method stream type:" << e.what();
+        return "🔄 Unary";
+    }
+}
+
+QString RequestManager::getCurrentMethodStreamType() const {
+    if (m_currentGrpcService.isEmpty() || m_currentGrpcMethod.isEmpty()) {
+        return "🔄 Unary";
+    }
+    
+    return getMethodStreamType(m_currentGrpcService, m_currentGrpcMethod);
+}
+
+void RequestManager::connectGrpcStreamingSignals() {
+    if (!m_grpcHandler) {
+        return;
+    }
+    
+    // Connect streaming signals (use Qt::UniqueConnection to avoid duplicates)
+    connect(m_grpcHandler.get(), &GrpcHandler::streamMessageReceived,
+            this, &RequestManager::grpcStreamMessageReceived, Qt::UniqueConnection);
+    
+    connect(m_grpcHandler.get(), &GrpcHandler::streamFinished,
+            this, [this]() {
+                m_isLoading = false;
+        emit loadingChanged();
+                m_grpcStreamingActive = false;
+                emit grpcStreamingActiveChanged();
+                emit grpcStreamFinished();
+            }, Qt::UniqueConnection);
+    
+    connect(m_grpcHandler.get(), &GrpcHandler::streamError,
+            this, [this](const QString& error) {
+                m_isLoading = false;
+        emit loadingChanged();
+                m_grpcStreamingActive = false;
+                emit grpcStreamingActiveChanged();
+                emit grpcStreamError(error);
+            }, Qt::UniqueConnection);
 }
 
 } // namespace flowdriver::ui 

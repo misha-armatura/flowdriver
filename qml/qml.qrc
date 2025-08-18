@@ -14,6 +14,14 @@
         <file>components/ErrorBanner.qml</file>
         <file>components/LoadingOverlay.qml</file>
         <file>components/Sidebar.qml</file>
+        
+        <!-- New App Components -->
+        <file>components/AppButton.qml</file>
+        <file>components/AppTextField.qml</file>
+        <file>components/AppCard.qml</file>
+        <file>components/AppComboBox.qml</file>
+        <file>components/AppDialog.qml</file>
+        
         <file>components/qmldir</file>
         
         <!-- Theme -->
@@ -25,6 +33,10 @@
         
         <!-- Views -->
         <file>views/GrpcView.qml</file>
+        
+        <!-- Main screens -->
+        <file>RequestBuilder.qml</file>
+        <file>ResponseViewer.qml</file>
         
         <!-- Editors -->
         <file>AuthEditor.qml</file>
