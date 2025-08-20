@@ -109,11 +109,31 @@ Rectangle {
                 }
             }
 
+            // Proto file selection for gRPC - moved to same row as protocol
+            SimpleAppTextField {
+                id: protoFileField
+                Layout.fillWidth: true
+                visible: protocolCombo.currentIndex === 1  // gRPC
+                label: "Proto File"
+                emoji: "📜"
+                text: requestManager.protoFilePath
+                readOnly: true
+                placeholderText: "Select a .proto file..."
+            }
+            SimpleAppButton {
+                Layout.preferredWidth: 120
+                Layout.alignment: Qt.AlignBottom
+                visible: protocolCombo.currentIndex === 1  // gRPC
+                text: "Browse"
+                emoji: "📁"
+                variant: SimpleAppButton.Variant.Secondary
+                onClicked: protoFileDialog.open()
+            }
+
             // Connect/Send button - aligned to the bottom
             SimpleAppButton {
                 Layout.preferredWidth: 140
-                Layout.alignment: Qt.AlignBottom
-                Layout.bottomMargin: 0
+                Layout.alignment: Qt.AlignVCenter
                 text: {
                     if (requestManager.isConnected) return "Disconnect"
                     if (isWSorZMQ) return "Connect"
@@ -210,35 +230,18 @@ Rectangle {
             Item { Layout.fillWidth: true }  // Spacer
         }
 
-        // gRPC Controls
-        ColumnLayout {
+        // gRPC Controls - wrapped in ScrollView
+        ScrollView {
             visible: protocolCombo.currentIndex === 1  // gRPC
-            spacing: 16
             Layout.fillWidth: true
-
-            // Proto File Selection
-            RowLayout {
-                Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.maximumHeight: 600  // Limit height to prevent overflow
+            clip: true
+            
+            ColumnLayout {
+                width: parent.width
                 spacing: 16
 
-                SimpleAppTextField {
-                    id: protoFileField
-                    Layout.fillWidth: true
-                    label: "Proto File"
-                    emoji: "📜"
-                    text: requestManager.protoFilePath
-                    readOnly: true
-                    placeholderText: "Select a .proto file..."
-                }
-                SimpleAppButton {
-                    Layout.preferredWidth: 120
-                    Layout.alignment: Qt.AlignBottom
-                    text: "Browse"
-                    emoji: "📁"
-                    variant: SimpleAppButton.Variant.Secondary
-                    onClicked: protoFileDialog.open()
-                }
-            }
 
             // Endpoint Configuration
             RowLayout {
@@ -255,32 +258,22 @@ Rectangle {
                     onTextChanged: requestManager.grpcEndpoint = text
                 }
 
-                Rectangle {
+                SimpleAppButton {
                     Layout.preferredWidth: 140
-                    Layout.preferredHeight: 44
-                    Layout.alignment: Qt.AlignBottom
-                    color: "#F2F2F7"
-                    border.color: "#E5E5EA"
-                    border.width: 1
-                    radius: 8
-                    
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 8
-                        
-                        Text {
-                            text: "🔒 SSL/TLS"
-                            font.pixelSize: 14
-                            font.weight: Font.Medium
-                            color: "#000000"
-                        }
-                        CheckBox {
-                            id: sslCheckbox
-                            checked: requestManager.grpcUseSSL
-                            onCheckedChanged: requestManager.grpcUseSSL = checked
-                        }
+                    Layout.alignment: Qt.AlignVCenter
+                    text: sslCheckbox.checked ? "SSL: ON" : "SSL: OFF"
+                    emoji: "🔒"
+                    variant: sslCheckbox.checked ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
+                    onClicked: {
+                        sslCheckbox.checked = !sslCheckbox.checked
+                        requestManager.grpcUseSSL = sslCheckbox.checked
                     }
+                }
+                
+                CheckBox {
+                    id: sslCheckbox
+                    checked: requestManager.grpcUseSSL
+                    visible: false  // Hidden, controlled by button
                 }
             }
 
@@ -550,19 +543,20 @@ Rectangle {
                 }
             }
 
-            // Status Label
-            Text {
-                text: {
-                    if (!serviceCombo.model || !serviceCombo.model.length) return "⚠️ Please load a proto file first"
-                    if (!grpcMethodCombo.model || !grpcMethodCombo.model.length) return "⚠️ Please select a service"
-                    if (endpointField.text === "") return "⚠️ Please enter gRPC endpoint"
-                    if (requestManager.grpcStreamingActive) return "🔄 Stream active"
-                    return "✅ Ready for gRPC operations"
+                // Status Label
+                Text {
+                    text: {
+                        if (!serviceCombo.model || !serviceCombo.model.length) return "⚠️ Please load a proto file first"
+                        if (!grpcMethodCombo.model || !grpcMethodCombo.model.length) return "⚠️ Please select a service"
+                        if (endpointField.text === "") return "⚠️ Please enter gRPC endpoint"
+                        if (requestManager.grpcStreamingActive) return "🔄 Stream active"
+                        return "✅ Ready for gRPC operations"
+                    }
+                    color: text.includes("⚠️") ? "#FF453A" : (text.includes("🔄") ? "#FF9F0A" : "#34C759")
+                    visible: text !== ""
+                    font.pixelSize: 12
+                    font.italic: true
                 }
-                color: text.includes("⚠️") ? "#FF453A" : (text.includes("🔄") ? "#FF9F0A" : "#34C759")
-                visible: text !== ""
-                font.pixelSize: 12
-                font.italic: true
             }
         }
 
@@ -589,7 +583,7 @@ Rectangle {
                         Layout.preferredWidth: 100
                         text: "Headers"
                         emoji: "📋"
-                        variant: tabBar.currentIndex === 0 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Plain
+                        variant: tabBar.currentIndex === 0 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
                         onClicked: tabBar.currentIndex = 0
                     }
                     
@@ -598,7 +592,7 @@ Rectangle {
                         Layout.preferredWidth: 100
                         text: "Body"
                         emoji: "📝"
-                        variant: tabBar.currentIndex === 1 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Plain
+                        variant: tabBar.currentIndex === 1 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
                         onClicked: tabBar.currentIndex = 1
                     }
                     
@@ -607,7 +601,7 @@ Rectangle {
                         Layout.preferredWidth: 100
                         text: "Query"
                         emoji: "🔍"
-                        variant: tabBar.currentIndex === 2 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Plain
+                        variant: tabBar.currentIndex === 2 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
                         onClicked: tabBar.currentIndex = 2
                     }
                     
@@ -616,7 +610,7 @@ Rectangle {
                         Layout.preferredWidth: 100
                         text: "Auth"
                         emoji: "🔒"
-                        variant: tabBar.currentIndex === 3 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Plain
+                        variant: tabBar.currentIndex === 3 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
                         onClicked: tabBar.currentIndex = 3
                     }
                     
@@ -626,19 +620,30 @@ Rectangle {
                     SimpleAppComboBox {
                         id: exportFormatCombo
                         Layout.preferredWidth: 140
-                        label: ""
+                        label: "Format"
+                        emoji: "📄"
                         model: ["JSON", "CSV", "PDF", "HTML"]
                     }
                     
                     SimpleAppButton {
                         Layout.preferredWidth: 100
-                        Layout.alignment: Qt.AlignBottom
+                        Layout.alignment: Qt.AlignVCenter
                         text: "Export"
                         emoji: "📊"
                         variant: SimpleAppButton.Variant.Secondary
                         onClicked: {
+                            // Check if there's a response to export
+                            if (!requestManager.hasResponse) {
+                                errorBanner.showError("No response data to export. Make a request first.")
+                                return
+                            }
+                            
                             var formats = ["JSON", "CSV", "PDF", "HTML"]
-                            requestManager.exportResponse(formats[exportFormatCombo.currentIndex])
+                            try {
+                                requestManager.exportResponse(formats[exportFormatCombo.currentIndex])
+                            } catch (error) {
+                                errorBanner.showError("Export failed: " + error.toString())
+                            }
                         }
                     }
                 }
@@ -729,7 +734,8 @@ Rectangle {
                                             }
                                             
                                             SimpleAppButton {
-                                                Layout.preferredWidth: 40
+                                                Layout.preferredWidth: 44
+                                                Layout.preferredHeight: 44
                                                 text: "🗑️"
                                                 variant: SimpleAppButton.Variant.Destructive
                                                 onClicked: {
@@ -833,7 +839,8 @@ Rectangle {
                                             }
                                             
                                             SimpleAppButton {
-                                                Layout.preferredWidth: 40
+                                                Layout.preferredWidth: 44
+                                                Layout.preferredHeight: 44
                                                 text: "🗑️"
                                                 variant: SimpleAppButton.Variant.Destructive
                                                 onClicked: {
@@ -872,6 +879,28 @@ Rectangle {
                 spacing: 16
                 visible: protocolCombo.currentIndex === 2 || protocolCombo.currentIndex === 3  // WebSocket or ZeroMQ
                 
+                // Messages header - moved above messages container
+                RowLayout {
+                    Layout.fillWidth: true
+                    
+                    Text {
+                        text: "💬 Messages (" + messagesModel.count + ")"
+                        font.pixelSize: 16
+                        font.weight: Font.Medium
+                        color: "#000000"
+                    }
+                    
+                    Item { Layout.fillWidth: true }
+                    
+                    SimpleAppButton {
+                        Layout.preferredWidth: 80
+                        text: "Clear"
+                        emoji: "🗑️"
+                        variant: SimpleAppButton.Variant.Secondary
+                        onClicked: messagesModel.clear()
+                    }
+                }
+                
                 // Messages Container
                 SplitView {
                     orientation: Qt.Vertical
@@ -892,28 +921,6 @@ Rectangle {
                             anchors.fill: parent
                             anchors.margins: 16
                             spacing: 12
-                            
-                            // Simple header
-                            RowLayout {
-                                Layout.fillWidth: true
-                                
-                                Text {
-                                    text: "💬 Messages (" + messagesModel.count + ")"
-                                    font.pixelSize: 16
-                                    font.weight: Font.Medium
-                                    color: "#000000"
-                                }
-                                
-                                Item { Layout.fillWidth: true }
-                                
-                                SimpleAppButton {
-                                    Layout.preferredWidth: 80
-                                    text: "Clear"
-                                    emoji: "🗑️"
-                                    variant: SimpleAppButton.Variant.Plain
-                                    onClicked: messagesModel.clear()
-                                }
-                            }
                             
                             // Messages list
                             ListView {
@@ -1022,7 +1029,7 @@ Rectangle {
                             SimpleAppButton {
                                 id: sendButton
                                 Layout.preferredWidth: 100
-                                Layout.alignment: Qt.AlignBottom
+                                Layout.alignment: Qt.AlignVCenter
                                 text: "Send"
                                 emoji: "📤"
                                 variant: SimpleAppButton.Variant.Primary

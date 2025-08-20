@@ -74,58 +74,64 @@ Button {
     }
     
     // Custom content
-    contentItem: Row {
-        spacing: emoji !== "" ? 8 : 0
-        anchors.centerIn: parent
+    contentItem: Item {
+        implicitWidth: contentRow.implicitWidth
+        implicitHeight: contentRow.implicitHeight
         
-        // Loading spinner
-        Rectangle {
-            width: visible ? 16 : 0
-            height: 16
-            radius: 8
-            color: "transparent"
-            border.width: 2
-            border.color: getTextColor()
-            visible: loading
-            anchors.verticalCenter: parent.verticalCenter
-            
+        Row {
+            id: contentRow
+            spacing: emoji !== "" ? 8 : 0
+            anchors.centerIn: parent
+        
+            // Loading spinner
             Rectangle {
-                width: 4
-                height: 4
-                radius: 2
-                color: getTextColor()
-                anchors.top: parent.top
-                anchors.horizontalCenter: parent.horizontalCenter
+                width: visible ? 16 : 0
+                height: 16
+                radius: 8
+                color: "transparent"
+                border.width: 2
+                border.color: getTextColor()
+                visible: loading
+                anchors.verticalCenter: parent.verticalCenter
                 
-                RotationAnimation {
-                    target: parent
-                    property: "rotation"
-                    duration: 1000
-                    loops: Animation.Infinite
-                    from: 0
-                    to: 360
-                    running: loading
+                Rectangle {
+                    width: 4
+                    height: 4
+                    radius: 2
+                    color: getTextColor()
+                    anchors.top: parent.top
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    
+                    RotationAnimation {
+                        target: parent
+                        property: "rotation"
+                        duration: 1000
+                        loops: Animation.Infinite
+                        from: 0
+                        to: 360
+                        running: loading
+                    }
                 }
             }
-        }
-        
-        // Emoji
-        Text {
-            text: emoji
-            font.pixelSize: 16
-            visible: emoji !== "" && !loading
-            anchors.verticalCenter: parent.verticalCenter
-        }
-        
-        // Button text
-        Text {
-            text: root.text
-            font.pixelSize: 14
-            font.weight: Font.Medium
-            font.family: "Inter"
-            color: getTextColor()
-            visible: !loading
-            anchors.verticalCenter: parent.verticalCenter
+            
+            // Emoji
+            Text {
+                text: emoji
+                font.pixelSize: 16
+                visible: emoji !== "" && !loading
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            
+            // Button text
+            Text {
+                text: root.text
+                font.pixelSize: 14
+                font.weight: Font.Medium
+                font.family: "Inter"
+                color: getTextColor()
+                visible: !loading
+                anchors.verticalCenter: parent.verticalCenter
+            }
         }
     }
     

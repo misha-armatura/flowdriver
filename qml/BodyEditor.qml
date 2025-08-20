@@ -2,79 +2,68 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import FlowDriver.UI 1.0
-import "theme" as ThemePkg
+import "components"
 
 Rectangle {
     id: root
     color: "transparent"
-    
-    // Get theme from parent or fallback to Theme singleton
-    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
 
     property BodyModel model: null
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: theme.spacing.md
-        spacing: theme.spacing.md
+        anchors.margins: 16
+        spacing: 16
 
-        // Content type selector - Fixed layout to prevent click area issues
-        Rectangle {
+        // Content type selector - Clean layout using SimpleApp components
+        RowLayout {
             Layout.fillWidth: true
-            height: theme.spacing.inputHeight
-            radius: theme.spacing.radiusSm
-            color: theme.colors.surfaceContainer
-            border.width: 1
-            border.color: theme.colors.outlineVariant
-            
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: theme.spacing.sm
-                spacing: theme.spacing.md
+            spacing: 16
 
-                Label {
-                    text: qsTr("Content Type:")
-                    font: theme.typography.labelMedium
-                    color: theme.colors.surfaceText
-                    Layout.preferredWidth: implicitWidth // Fixed width to prevent expansion
-                    Layout.alignment: Qt.AlignVCenter
-                }
-
-                ComboBox {
-                    id: contentTypeCombo
-                    Layout.fillWidth: true
-                    model: ["application/json", "text/plain", "application/xml", "application/x-www-form-urlencoded"]
-                    currentIndex: {
-                        if (!root.model) return 0;
-                        const type = root.model.getContentType();
-                        const idx = model.indexOf(type);
-                        return idx >= 0 ? idx : 0;
+            SimpleAppComboBox {
+                id: contentTypeCombo
+                Layout.fillWidth: true
+                label: "Content Type"
+                emoji: "📄"
+                model: ["application/json", "text/plain", "application/xml", "application/x-www-form-urlencoded"]
+                currentIndex: {
+                    if (!root.model) return 0;
+                    var type = root.model.getContentType();
+                    for (var i = 0; i < model.length; i++) {
+                        if (model[i] === type) return i;
                     }
-                    onCurrentTextChanged: if (root.model) root.model.setContentType(currentText)
+                    return 0;
                 }
+                onActivated: function(index) {
+                    if (root.model && model[index]) {
+                        root.model.setContentType(model[index])
+                    }
+                }
+            }
 
-                ModernButton {
-                    text: qsTr("Format")
-                    variant: ModernButton.Variant.Secondary
-                    size: ModernButton.Size.Small
-                    enabled: contentTypeCombo.currentText === "application/json"
-                    onClicked: if (root.model) root.model.formatJson()
-                }
+            SimpleAppButton {
+                Layout.preferredWidth: 100
+                Layout.alignment: Qt.AlignVCenter
+                text: "Format"
+                emoji: "✨"
+                variant: SimpleAppButton.Variant.Secondary
+                enabled: contentTypeCombo.model[contentTypeCombo.currentIndex] === "application/json"
+                onClicked: if (root.model) root.model.formatJson()
             }
         }
 
-        // Body content with improved styling
+        // Body content with clean styling
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: theme.spacing.radiusSm
-            color: theme.colors.surface
+            radius: 8
+            color: "#FFFFFF"
             border.width: 1
-            border.color: theme.colors.outlineVariant
+            border.color: "#E5E5EA"
 
             ScrollView {
                 anchors.fill: parent
-                anchors.margins: 1
+                anchors.margins: 8
                 clip: true
 
                 TextArea {
@@ -87,13 +76,13 @@ Rectangle {
                         }
                     }
                     font.family: "monospace"
-                    font.pixelSize: theme.typography.bodyMedium.pixelSize
+                    font.pixelSize: 12
                     wrapMode: TextArea.Wrap
                     selectByMouse: true
                     background: null
-                    color: theme.colors.surfaceText
+                    color: "#000000"
                     placeholderText: "Enter request body content..."
-                    placeholderTextColor: theme.colors.surfaceVariantText
+                    placeholderTextColor: "#8E8E93"
                 }
             }
         }
