@@ -242,23 +242,16 @@ qt_add_qml_module(flowdriver
         qml/BodyEditor.qml
         qml/QueryEditor.qml
         qml/QueryParamRow.qml
-        qml/WorkspaceDialog.qml
         qml/AuthEditor.qml
         qml/ExportDialog.qml
-        qml/BenchmarkPanel.qml
-        qml/HistoryPanel.qml
-        qml/views/GrpcView.qml
+
         qml/components/Sidebar.qml
         qml/components/ModernButton.qml
         qml/components/ModernCard.qml
         qml/components/ModernInput.qml
         qml/components/ErrorBanner.qml
         qml/components/LoadingOverlay.qml
-        qml/components/AppButton.qml
-        qml/components/AppTextField.qml
-        qml/components/AppCard.qml
-        qml/components/AppComboBox.qml
-        qml/components/AppDialog.qml
+
         qml/components/SimpleAppComboBox.qml
         qml/components/SimpleAppTextField.qml
         qml/components/SimpleAppButton.qml
@@ -279,7 +272,7 @@ qt_add_qml_module(flowdriver
 
 # Add workspace model source files
 target_sources(flowdriver PRIVATE
-    src/models/workspace_model.cpp
+
 )
 
 # Add workspace model headers

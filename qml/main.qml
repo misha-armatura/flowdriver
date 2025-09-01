@@ -88,22 +88,41 @@ ApplicationWindow {
             property color http3xx: "#FF9F0A"          // Orange for redirection
             property color http4xx: "#FF453A"          // Red for client error
             property color http5xx: "#FF453A"          // Red for server error
+            
+            // Status color helper function
+            function getStatusColor(statusCode) {
+                if (statusCode >= 100 && statusCode < 200) return http1xx
+                if (statusCode >= 200 && statusCode < 300) return http2xx
+                if (statusCode >= 300 && statusCode < 400) return http3xx
+                if (statusCode >= 400 && statusCode < 500) return http4xx
+                if (statusCode >= 500) return http5xx
+                return outline
+            }
         }
         property QtObject typography: QtObject {
             property font headlineSmall: Qt.font({ family: "Inter", pixelSize: 24, weight: Font.Medium })
             property font labelMedium: Qt.font({ family: "Inter", pixelSize: 12, weight: Font.Medium })
+            property font labelSmall: Qt.font({ family: "Inter", pixelSize: 11, weight: Font.Medium })
             property font bodySmall: Qt.font({ family: "Inter", pixelSize: 12, weight: Font.Normal })
             property font bodyMedium: Qt.font({ family: "Inter", pixelSize: 14, weight: Font.Normal })
+            property font bodyLarge: Qt.font({ family: "Inter", pixelSize: 16, weight: Font.Normal })
         }
         property QtObject spacing: QtObject {
             property int unit: 8
             property int sm: 8
             property int md: 16
+            property int lg: 24
             property int headerHeight: 64
             property int footerHeight: 48
+            property int listItemHeight: 44
             property int elevationLow: 1
             property int zIndexRaised: 10
             property int zIndexNotification: 1300
+            property int zIndexModal: 2000
+            property int animationMedium: 200
+            property int radiusSm: 6
+            property int radiusLg: 12
+            property int radiusFull: 100
         }
     }
     
@@ -156,7 +175,7 @@ ApplicationWindow {
                 ResponseViewer {
                     id: responseViewer
                     anchors.fill: parent
-                    anchors.margins: 0 // Card already provides margins
+                    anchors.margins: 0
                     responseModel: responseModel
                     requestManager: requestManager
                     theme: mainWindow.theme
@@ -170,7 +189,20 @@ ApplicationWindow {
         id: appLoadingOverlay
         anchors.fill: parent
         size: LoadingOverlay.Size.Medium
-        // Will be controlled by various operations
+        isVisible: requestManager.isLoading
+        message: {
+            if (requestManager.isLoading) {
+                switch(requestManager.currentProtocol) {
+                    case "REST": return "📡 Sending REST request..."
+                    case "WebSocket": return "🔌 Connecting to WebSocket..."
+                    case "ZeroMQ": return "📡 Connecting to ZeroMQ..."
+                    case "gRPC": return "⚡ Executing gRPC request..."
+                    default: return "📤 Processing request..."
+                }
+            }
+            return "Loading..."
+        }
+        blocking: requestManager.isLoading
     }
     
     // Error banner for application-wide error notifications

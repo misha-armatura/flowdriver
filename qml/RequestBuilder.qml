@@ -68,17 +68,41 @@ Rectangle {
         
         // Protocol Selection Row  
         RowLayout {
+            id: protocolRow
             Layout.fillWidth: true
             spacing: 16
             
+            // FORCE NO ROTATION
+            rotation: 0
+            
+            Component.onCompleted: {
+                console.log("ProtocolRow - x:", x, "y:", y, "rotation:", rotation)
+                rotation = 0  // Force reset
+            }
+            
+            onXChanged: console.log("ProtocolRow X changed to:", x)
+            onYChanged: console.log("ProtocolRow Y changed to:", y)
+            onRotationChanged: {
+                console.log("ProtocolRow ROTATION changed to:", rotation, "FORCING BACK TO 0")
+                rotation = 0  // Force back to 0
+            }
+            
             SimpleAppComboBox {
                 id: protocolCombo
-                Layout.preferredWidth: 150
+                Layout.preferredWidth: 200
+                Layout.alignment: Qt.AlignBottom
                 label: "Protocol"
                 emoji: "🔗"
                 model: ["🌐 REST", "⚡ gRPC", "🔌 WebSocket", "📡 ZeroMQ"]
                 currentIndex: 0
                 
+                Component.onCompleted: {
+                    console.log("ProtocolCombo - x:", x, "y:", y, "rotation:", rotation)
+                }
+                onXChanged: console.log("ProtocolCombo X changed to:", x)
+                onYChanged: console.log("ProtocolCombo Y changed to:", y)
+                onRotationChanged: console.log("ProtocolCombo ROTATION changed to:", rotation)
+
                 onActivated: function(index) {
                     requestManager.currentProtocol = ["REST", "gRPC", "WebSocket", "ZeroMQ"][index]
                 }
@@ -86,7 +110,8 @@ Rectangle {
 
             SimpleAppComboBox {
                 id: methodCombo
-                Layout.preferredWidth: 140
+                Layout.preferredWidth: 180
+                Layout.alignment: Qt.AlignBottom
                 label: "Method"
                 emoji: "📝"
                 model: ["📥 GET", "📤 POST", "✏️ PUT", "🗑️ DELETE", "🔧 PATCH"]
@@ -96,6 +121,7 @@ Rectangle {
             SimpleAppTextField {
                 id: urlField
                 Layout.fillWidth: true
+                Layout.alignment: Qt.AlignBottom
                 visible: protocolCombo.currentIndex !== 1  // not gRPC
                 label: "URL"
                 emoji: "🌐"
@@ -105,6 +131,23 @@ Rectangle {
                         case 2: return "ws://localhost:8080 or wss://example.com"  // WebSocket
                         case 3: return "tcp://127.0.0.1:5555"  // ZeroMQ
                         default: return "https://api.example.com"  // REST
+                    }
+                }
+                
+                Component.onCompleted: {
+                    console.log("URLField - x:", x, "y:", y, "rotation:", rotation)
+                }
+                onXChanged: console.log("URLField X changed to:", x, "parent rotation:", parent.rotation)
+                onYChanged: console.log("URLField Y changed to:", y, "parent rotation:", parent.rotation)
+                onRotationChanged: console.log("URLField ROTATION changed to:", rotation)
+                
+                Timer {
+                    interval: 1000
+                    repeat: true
+                    running: true
+                    onTriggered: {
+                        console.log("URLField position check - x:", urlField.x, "y:", urlField.y, "rotation:", urlField.rotation)
+                        console.log("ProtocolRow rotation:", protocolRow.rotation)
                     }
                 }
             }
@@ -133,7 +176,11 @@ Rectangle {
             // Connect/Send button - aligned to the bottom
             SimpleAppButton {
                 Layout.preferredWidth: 140
-                Layout.alignment: Qt.AlignVCenter
+                Layout.alignment: Qt.AlignBottom
+                // Layout.topMargin: 10
+                // implicitHeight: methodCombo.implicitHeight - 20
+                // anchors.top: parent.top
+                // anchors.bottom: parent.top
                 text: {
                     if (requestManager.isConnected) return "Disconnect"
                     if (isWSorZMQ) return "Connect"
@@ -194,7 +241,7 @@ Rectangle {
 
             SimpleAppComboBox {
                 id: zmqPatternCombo
-                Layout.preferredWidth: 150
+                Layout.preferredWidth: 200
                 label: "Pattern"
                 emoji: "🔄"
                 model: ["REQ-REP", "PUB-SUB", "PUSH-PULL", "DEALER-ROUTER"]
@@ -221,7 +268,7 @@ Rectangle {
 
             SimpleAppComboBox {
                 id: zmqRoleCombo
-                Layout.preferredWidth: 150
+                Layout.preferredWidth: 180
                 label: "Role"
                 emoji: "👤"
                 model: ["REQUESTER", "REPLIER"]  // Default for REQ-REP

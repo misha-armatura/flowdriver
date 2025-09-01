@@ -14,7 +14,7 @@ Rectangle {
     property var requestManager: null
     
     // Response content processing
-    readonly property string responseText: responseModel ? responseModel.formattedBody : ""
+    readonly property string responseText: responseModel ? getFormattedResponse() : ""
     readonly property bool hasResponse: responseModel && responseModel.statusCode > 0
     readonly property bool hasError: responseModel && responseModel.error !== ""
     readonly property string contentType: getContentType()
@@ -27,7 +27,7 @@ Rectangle {
         // Response status bar
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: theme.spacing.listItemHeight
+            Layout.preferredHeight: 60
             radius: theme.spacing.radiusSm
             color: theme.colors.surfaceVariant
             border.width: 1
@@ -35,14 +35,17 @@ Rectangle {
             visible: hasResponse
             
             RowLayout {
-                anchors.fill: parent
-                anchors.margins: theme.spacing.sm
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.margins: theme.spacing.md
                 spacing: theme.spacing.md
                 
                 // Status code with color coding
                 Rectangle {
                     Layout.preferredWidth: 60
                     Layout.preferredHeight: 24
+                    Layout.alignment: Qt.AlignVCenter
                     radius: theme.spacing.radiusFull
                     color: getStatusColor()
                     
@@ -58,6 +61,7 @@ Rectangle {
                 
                 // Status text
                 Text {
+                    Layout.alignment: Qt.AlignVCenter
                     text: getStatusText()
                     font: theme.typography.bodyMedium
                     color: theme.colors.surfaceText
@@ -71,6 +75,7 @@ Rectangle {
                     
                     // Response time
                     Column {
+                        Layout.alignment: Qt.AlignVCenter
                         spacing: 2
                         Text {
                             text: "Time"
@@ -78,7 +83,7 @@ Rectangle {
                             color: theme.colors.surfaceVariantText
                         }
                         Text {
-                            text: (responseModel ? responseModel.time : "0") + " ms"
+                            text: responseModel ? responseModel.time.toString() : "0 ms"
                             font.family: theme.typography.bodyMedium.family
                             font.pixelSize: theme.typography.bodyMedium.pixelSize
                             font.weight: Font.Medium
@@ -88,6 +93,7 @@ Rectangle {
                     
                     // Response size
                     Column {
+                        Layout.alignment: Qt.AlignVCenter
                         spacing: 2
                         Text {
                             text: "Size"
@@ -105,6 +111,7 @@ Rectangle {
                     
                     // Content type
                     Column {
+                        Layout.alignment: Qt.AlignVCenter
                         spacing: 2
                         Text {
                             text: "Type"
@@ -122,27 +129,63 @@ Rectangle {
                 }
                 
                 // Export button
-                ModernButton {
+                SimpleAppButton {
+                    Layout.preferredWidth: 100
+                    Layout.alignment: Qt.AlignTop
                     text: "Export"
-                    variant: ModernButton.Variant.Outline
-                    size: ModernButton.Size.Small
+                    emoji: "📊"
+                    variant: SimpleAppButton.Variant.Secondary
                     onClicked: exportMenu.open()
                     
                     Menu {
                         id: exportMenu
-                        y: parent.height
+                        y: parent.height + 4
+                        
+                        background: Rectangle {
+                            color: theme.colors.surface
+                            radius: theme.spacing.radiusSm
+                            border.width: 1
+                            border.color: theme.colors.outlineVariant
+                            
+                            Rectangle {
+                                anchors.fill: parent
+                                anchors.topMargin: 2
+                                anchors.leftMargin: 1
+                                radius: parent.radius
+                                color: "#20000000"
+                                z: -1
+                            }
+                        }
                         
                         MenuItem {
-                            text: "Save as JSON"
+                            text: "💾 Save as JSON"
+                            font: theme.typography.bodyMedium
                             onTriggered: if(requestManager) requestManager.exportResponse("JSON")
+                            
+                            background: Rectangle {
+                                color: parent.hovered ? theme.colors.surfaceVariant : "transparent"
+                                radius: theme.spacing.radiusSm
+                            }
                         }
                         MenuItem {
-                            text: "Save as HTML"
+                            text: "🌐 Save as HTML"
+                            font: theme.typography.bodyMedium
                             onTriggered: if(requestManager) requestManager.exportResponse("HTML")
+                            
+                            background: Rectangle {
+                                color: parent.hovered ? theme.colors.surfaceVariant : "transparent"
+                                radius: theme.spacing.radiusSm
+                            }
                         }
                         MenuItem {
-                            text: "Copy to Clipboard"
+                            text: "📋 Copy to Clipboard"
+                            font: theme.typography.bodyMedium
                             onTriggered: copyToClipboard()
+                            
+                            background: Rectangle {
+                                color: parent.hovered ? theme.colors.surfaceVariant : "transparent"
+                                radius: theme.spacing.radiusSm
+                            }
                         }
                     }
                 }
@@ -196,17 +239,27 @@ Rectangle {
                         color: hasError ? theme.colors.error : getTextColor()
                         background: null
                         
-                        // Simple syntax highlighting for JSON
-                        textFormat: Text.RichText
+                        // Use PlainText for formatted JSON to preserve formatting
+                        textFormat: Text.PlainText
+                        
+                        Component.onCompleted: {
+                            if (responseModel && responseModel.body) {
+                                text = responseText
+                            }
+                        }
                         
                         Connections {
                             target: responseModel
                             function onResponseChanged() {
-                                if (!hasError && contentType === "JSON") {
-                                    responseBodyArea.text = highlightJson(responseText)
-                                } else {
-                                    responseBodyArea.text = responseText
+                                // Reset scroll position safely
+                                var scrollView = responseBodyArea.parent.parent
+                                if (scrollView && scrollView.ScrollBar && scrollView.ScrollBar.vertical) {
+                                    scrollView.ScrollBar.vertical.position = 0
                                 }
+                                
+                                // Update text with formatted content
+                                responseBodyArea.text = responseText
+                                console.log("Response updated, formatted text length:", responseText.length)
                             }
                         }
                     }
@@ -224,8 +277,8 @@ Rectangle {
                     clip: true
                     
                     delegate: Rectangle {
-                        width: parent.width
-                        height: theme.spacing.listItemHeight
+                        width: parent ? parent.width : 0
+                        height: Math.max(theme.spacing.listItemHeight, headerValueText.implicitHeight + theme.spacing.sm * 2)
                         color: index % 2 === 0 ? "transparent" : theme.colors.surfaceVariant
                         
                         RowLayout {
@@ -235,16 +288,21 @@ Rectangle {
                             
                             Text {
                                 Layout.preferredWidth: 200
+                                Layout.minimumWidth: 150
+                                Layout.alignment: Qt.AlignTop
                                 text: modelData.name
                                 font.family: theme.typography.bodyMedium.family
                                 font.pixelSize: theme.typography.bodyMedium.pixelSize
                                 font.weight: Font.Medium
                                 color: theme.colors.primary
                                 elide: Text.ElideRight
+                                wrapMode: Text.NoWrap
                             }
                             
                             Text {
+                                id: headerValueText
                                 Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignTop
                                 text: modelData.value
                                 font: theme.typography.bodyMedium
                                 color: theme.colors.surfaceText
@@ -392,6 +450,23 @@ Rectangle {
         } catch (e) {
             return jsonText
         }
+    }
+    
+    function getFormattedResponse() {
+        if (!responseModel || !responseModel.body) return ""
+        
+        try {
+            if (contentType === "JSON") {
+                // Try to parse and format JSON with proper indentation
+                const parsed = JSON.parse(responseModel.body)
+                return JSON.stringify(parsed, null, 4)  // 4 spaces for better readability
+            }
+        } catch (e) {
+            console.log("JSON parse error:", e)
+            // If parsing fails, return original
+        }
+        
+        return responseModel.body
     }
     
     function copyToClipboard() {

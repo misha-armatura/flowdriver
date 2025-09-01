@@ -102,14 +102,12 @@ Button {
                     anchors.top: parent.top
                     anchors.horizontalCenter: parent.horizontalCenter
                     
-                    RotationAnimation {
-                        target: parent
-                        property: "rotation"
-                        duration: 1000
-                        loops: Animation.Infinite
-                        from: 0
-                        to: 360
+                    SequentialAnimation on opacity {
                         running: loading
+                        loops: Animation.Infinite
+                        
+                        NumberAnimation { from: 0.4; to: 1.0; duration: 500 }
+                        NumberAnimation { from: 1.0; to: 0.4; duration: 500 }
                     }
                 }
             }

@@ -3,9 +3,6 @@ import QtQuick
 Item {
     id: loadingOverlay
     
-    // Get theme from parent
-    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : null
-    
     // Public properties
     property bool isVisible: false
     property string message: "Loading..."
@@ -21,13 +18,15 @@ Item {
     property int size: LoadingOverlay.Size.Medium
     
     anchors.fill: parent
-    z: theme.spacing.zIndexModal
+    z: 2000
     visible: isVisible
     opacity: isVisible ? 1 : 0
     
+    // NO ROTATION OR TRANSFORM PROPERTIES
+    
     Behavior on opacity {
         NumberAnimation { 
-            duration: theme.spacing.animationMedium
+            duration: 200
             easing.type: Easing.OutCubic
         }
     }
@@ -35,7 +34,7 @@ Item {
     // Background overlay
     Rectangle {
         anchors.fill: parent
-        color: theme.colors.surfaceText
+        color: "#000000"
         opacity: backgroundOpacity
         visible: blocking
         
@@ -46,112 +45,70 @@ Item {
         }
     }
     
-    // Loading container
+    // Modern loading dialog
     Rectangle {
-        id: loadingContainer
+        id: loadingDialog
         anchors.centerIn: parent
-        width: getContainerSize()
-        height: width
-        radius: theme.spacing.radiusLg
-        color: theme.colors.surface
-        border.width: 1
-        border.color: theme.colors.outlineVariant
+        width: 280
+        height: 140
+        radius: 16
+        color: "#FFFFFF"
+        
+        // Modern shadow
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: 4
+            anchors.leftMargin: 2
+            radius: parent.radius
+            color: "#40000000"
+            z: -1
+        }
         
         Column {
             anchors.centerIn: parent
-            spacing: theme.spacing.md
+            spacing: 20
             
-            // Spinner
-            Item {
-                id: spinnerContainer
-                width: getSpinnerSize()
-                height: width
+            // Simple green circle - NO ANIMATIONS
+            Rectangle {
+                width: 40
+                height: 40
+                radius: 20
+                color: "#34C759"
                 anchors.horizontalCenter: parent.horizontalCenter
                 
-                // Outer ring
+                // Inner white circle
                 Rectangle {
-                    id: outerRing
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: getSpinnerStroke()
-                    border.color: theme.colors.primary
-                    opacity: 0.2
-                }
-                
-                // Spinning arc
-                Rectangle {
-                    id: spinningArc
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: getSpinnerStroke()
-                    border.color: theme.colors.primary
-                    
-                    // Create arc effect by masking
-                    Rectangle {
-                        width: parent.width / 2
-                        height: parent.height / 2
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        color: theme.colors.surface
-                    }
-                    
-                    Rectangle {
-                        width: parent.width / 2
-                        height: parent.height / 2
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        color: theme.colors.surface
-                    }
-                    
-                    Rectangle {
-                        width: parent.width / 2
-                        height: parent.height / 2
-                        anchors.left: parent.left
-                        anchors.bottom: parent.bottom
-                        color: theme.colors.surface
-                    }
-                    
-                    RotationAnimation on rotation {
-                        loops: Animation.Infinite
-                        from: 0
-                        to: 360
-                        duration: 1000
-                        running: loadingOverlay.isVisible
-                        easing.type: Easing.Linear
-                    }
-                }
-                
-                // Center dot
-                Rectangle {
-                    width: getSpinnerStroke() * 2
-                    height: width
-                    radius: width / 2
-                    color: theme.colors.primary
+                    width: 20
+                    height: 20
+                    radius: 10
+                    color: "#FFFFFF"
                     anchors.centerIn: parent
+                    
+                    // Small green dot in center
+                    Rectangle {
+                        width: 6
+                        height: 6
+                        radius: 3
+                        color: "#34C759"
+                        anchors.centerIn: parent
+                    }
                 }
             }
             
             // Loading message
             Text {
                 text: message
-                font: getMessageFont()
-                color: theme.colors.surfaceText
+                font.family: "Inter"
+                font.pixelSize: 14
+                font.weight: Font.Medium
+                color: "#000000"
                 anchors.horizontalCenter: parent.horizontalCenter
                 horizontalAlignment: Text.AlignHCenter
                 visible: message !== ""
             }
         }
         
-        // Scale animation on show/hide
-        scale: loadingOverlay.isVisible ? 1.0 : 0.8
-        Behavior on scale {
-            NumberAnimation {
-                duration: theme.spacing.animationMedium
-                easing.type: Easing.OutBack
-            }
-        }
+        // NO SCALE ANIMATION TO AVOID INTERFERENCE
     }
     
     // Utility functions
@@ -180,11 +137,7 @@ Item {
     }
     
     function getMessageFont() {
-        switch(size) {
-            case LoadingOverlay.Size.Small: return theme.typography.bodySmall
-            case LoadingOverlay.Size.Large: return theme.typography.bodyLarge
-            default: return theme.typography.bodyMedium
-        }
+        return Qt.font({ family: "Inter", pixelSize: 14, weight: Font.Medium })
     }
     
     // Public methods
@@ -198,4 +151,4 @@ Item {
     function hide() {
         isVisible = false
     }
-} 
+}

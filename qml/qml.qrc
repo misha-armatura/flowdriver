@@ -1,59 +1,36 @@
 <RCC>
     <qresource prefix="/qml">
-        <!-- Main application entry point -->
         <file>main.qml</file>
-        
-        <!-- Workspace management -->
         <file>WorkspaceDialog.qml</file>
         <file>icons/add.svg</file>
-        
-        <!-- Components -->
         <file>components/ModernButton.qml</file>
         <file>components/ModernCard.qml</file>
         <file>components/ModernInput.qml</file>
         <file>components/ErrorBanner.qml</file>
         <file>components/LoadingOverlay.qml</file>
         <file>components/Sidebar.qml</file>
-        
-        <!-- New App Components -->
         <file>components/AppButton.qml</file>
         <file>components/AppTextField.qml</file>
         <file>components/AppCard.qml</file>
         <file>components/AppComboBox.qml</file>
         <file>components/AppDialog.qml</file>
-        
         <file>components/qmldir</file>
-        
-        <!-- Theme -->
         <file>theme/Colors.qml</file>
         <file>theme/Spacing.qml</file>
         <file>theme/Typography.qml</file>
         <file>theme/Theme.qml</file>
         <file>theme/qmldir</file>
-        
-        <!-- Views -->
         <file>views/GrpcView.qml</file>
-        
-        <!-- Main screens -->
         <file>RequestBuilder.qml</file>
         <file>ResponseViewer.qml</file>
-        
-        <!-- Editors -->
         <file>AuthEditor.qml</file>
         <file>BodyEditor.qml</file>
         <file>HeadersEditor.qml</file>
         <file>QueryEditor.qml</file>
         <file>HeaderRow.qml</file>
         <file>QueryParamRow.qml</file>
-        
-        <!-- Panels -->
-        <file>BenchmarkPanel.qml</file>
         <file>HistoryPanel.qml</file>
-        
-        <!-- Dialogs -->
         <file>ExportDialog.qml</file>
-        
-        <!-- Icons -->
         <file>icons/settings.svg</file>
     </qresource>
 </RCC>
