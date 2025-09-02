@@ -79,7 +79,7 @@ else()
     FetchContent_Declare(
         grpc
         GIT_REPOSITORY https://github.com/grpc/grpc
-        GIT_TAG        v1.54.3  # More stable version with better CMake support
+        GIT_TAG        v1.74.1  # More stable version with better CMake support
         GIT_SUBMODULES_RECURSE ON
     )
     
@@ -99,7 +99,7 @@ else()
     # Fetch Boost - use simpler approach
     FetchContent_Declare(
         boost
-        URL https://github.com/boostorg/boost/releases/download/boost-1.82.0/boost-1.82.0.tar.xz
+        URL https://github.com/boostorg/boost/releases/download/boost-1.89.0/boost-1.89.0-cmake.tar.xz
         DOWNLOAD_EXTRACT_TIMESTAMP ON
     )
     
@@ -113,7 +113,7 @@ else()
     FetchContent_Declare(
         nlohmann_json
         GIT_REPOSITORY https://github.com/nlohmann/json.git
-        GIT_TAG v3.11.3
+        GIT_TAG v3.12.0
         GIT_SHALLOW ON
     )
     set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
@@ -139,7 +139,7 @@ else()
     FetchContent_Declare(
         cppzmq
         GIT_REPOSITORY https://github.com/zeromq/cppzmq.git
-        GIT_TAG v4.10.0
+        GIT_TAG v4.11.0
         GIT_SHALLOW ON
     )
     
