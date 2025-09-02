@@ -1,13 +1,10 @@
 import QtQuick
 import QtQuick.Controls
+import "../theme"
 
 Item {
     id: modernInput
     
-    // Get theme from parent
-    property var theme: parent.theme || null
-    
-    // Public properties
     property alias text: textField.text
     property alias placeholderText: textField.placeholderText
     property string label: ""
@@ -22,7 +19,6 @@ Item {
     property string iconName: ""
     property string suffixIconName: ""
     
-    // Size variants
     enum Size {
         Small,
         Medium,
@@ -40,7 +36,7 @@ Item {
     signal editingFinished()
     
     implicitWidth: 200
-    implicitHeight: getSizeHeight() + (helperVisible ? theme.spacing.lg : 0)
+    implicitHeight: getSizeHeight() + (helperVisible ? Spacing.lg : 0)
     
     readonly property bool helperVisible: helperText !== "" || errorText !== ""
     readonly property int fieldHeight: getSizeHeight()
@@ -49,30 +45,30 @@ Item {
     Rectangle {
         id: container
         anchors.top: parent.top
-        anchors.topMargin: label !== "" ? theme.spacing.sm : 0
+        anchors.topMargin: label !== "" ? Spacing.sm : 0
         width: parent.width
         height: fieldHeight
-        radius: theme.spacing.radiusMd
+        radius: Spacing.radiusMd
         color: getBackgroundColor()
         border.width: getBorderWidth()
         border.color: getBorderColor()
         
         Behavior on border.color {
-            ColorAnimation { duration: theme.spacing.animationFast }
+            ColorAnimation { duration: Spacing.animationFast }
         }
         
         Behavior on color {
-            ColorAnimation { duration: theme.spacing.animationFast }
+            ColorAnimation { duration: Spacing.animationFast }
         }
         
         // Prefix icon
         Text {
             id: prefixIcon
             anchors.left: parent.left
-            anchors.leftMargin: theme.spacing.md
+            anchors.leftMargin: Spacing.md
             anchors.verticalCenter: parent.verticalCenter
             font.family: "Material Icons"
-            font.pixelSize: theme.spacing.iconSm
+            font.pixelSize: Spacing.iconSm
             text: iconName
             color: getIconColor()
             visible: iconName !== ""
@@ -84,15 +80,15 @@ Item {
             anchors.left: prefixIcon.visible ? prefixIcon.right : parent.left
             anchors.right: suffixIcon.visible ? suffixIcon.left : parent.right
             anchors.verticalCenter: parent.verticalCenter
-            anchors.leftMargin: prefixIcon.visible ? theme.spacing.xs : theme.spacing.md
-            anchors.rightMargin: suffixIcon.visible ? theme.spacing.xs : theme.spacing.md
+            anchors.leftMargin: prefixIcon.visible ? Spacing.xs : Spacing.md
+            anchors.rightMargin: suffixIcon.visible ? Spacing.xs : Spacing.md
             
             font: getTextFont()
             color: getTextColor()
             placeholderTextColor: getPlaceholderColor()
             selectByMouse: true
-            selectionColor: theme.colors.primary
-            selectedTextColor: theme.colors.primaryText
+            selectionColor: Colors.primary
+            selectedTextColor: Colors.primaryText
             
             background: null // Remove default background
             
@@ -104,10 +100,10 @@ Item {
         Text {
             id: suffixIcon
             anchors.right: parent.right
-            anchors.rightMargin: theme.spacing.md
+            anchors.rightMargin: Spacing.md
             anchors.verticalCenter: parent.verticalCenter
             font.family: "Material Icons"
-            font.pixelSize: theme.spacing.iconSm
+            font.pixelSize: Spacing.iconSm
             text: suffixIconName
             color: getIconColor()
             visible: suffixIconName !== ""
@@ -122,33 +118,32 @@ Item {
         color: getLabelColor()
         visible: label !== ""
         
-        // Positioning
         property real normalY: container.y + (container.height - height) / 2
         property real floatingY: 0
-        property real normalX: theme.spacing.md + (prefixIcon.visible ? prefixIcon.width + theme.spacing.xs : 0)
+        property real normalX: Spacing.md + (prefixIcon.visible ? prefixIcon.width + Spacing.xs : 0)
         property real floatingX: 0
         
         x: isFloating ? floatingX : normalX
         y: isFloating ? floatingY : normalY
         
         Behavior on x {
-            NumberAnimation { duration: theme.spacing.animationFast; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Spacing.animationFast; easing.type: Easing.OutCubic }
         }
         
         Behavior on y {
-            NumberAnimation { duration: theme.spacing.animationFast; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Spacing.animationFast; easing.type: Easing.OutCubic }
         }
         
         Behavior on color {
-            ColorAnimation { duration: theme.spacing.animationFast }
+            ColorAnimation { duration: Spacing.animationFast }
         }
         
         // Background for floating state
         Rectangle {
             anchors.centerIn: parent
-            width: parent.width + theme.spacing.xs
+            width: parent.width + Spacing.xs
             height: parent.height
-            color: theme.colors.background
+            color: Colors.background
             visible: isFloating
             z: -1
         }
@@ -159,16 +154,16 @@ Item {
         anchors.bottom: container.bottom
         width: parent.width
         height: 2
-        color: theme.colors.primary
+        color: Colors.primary
         opacity: focused ? 1 : 0
         scale: focused ? 1 : 0
         
         Behavior on opacity {
-            NumberAnimation { duration: theme.spacing.animationFast }
+            NumberAnimation { duration: Spacing.animationFast }
         }
         
         Behavior on scale {
-            NumberAnimation { duration: theme.spacing.animationFast; easing.type: Easing.OutCubic }
+            NumberAnimation { duration: Spacing.animationFast; easing.type: Easing.OutCubic }
         }
     }
     
@@ -176,28 +171,28 @@ Item {
     Text {
         id: helperLabel
         anchors.top: container.bottom
-        anchors.topMargin: theme.spacing.xs
+        anchors.topMargin: Spacing.xs
         anchors.left: parent.left
-        anchors.leftMargin: theme.spacing.md
+        anchors.leftMargin: Spacing.md
         anchors.right: parent.right
-        anchors.rightMargin: theme.spacing.md
+        anchors.rightMargin: Spacing.md
         
         text: hasError ? errorText : helperText
-        font: theme.typography.bodySmall
-        color: hasError ? theme.colors.error : theme.colors.surfaceVariantText
+        font.pixelSize: 12
+        color: hasError ? Colors.error : Colors.surfaceVariantText
         visible: helperVisible
         wrapMode: Text.WordWrap
         
         Behavior on color {
-            ColorAnimation { duration: theme.spacing.animationFast }
+            ColorAnimation { duration: Spacing.animationFast }
         }
     }
     
     // Utility functions
     function getSizeHeight() {
-        var small = theme.spacing.inputHeightSmall || 32
-        var large = theme.spacing.inputHeightLarge || 48
-        var medium = theme.spacing.inputHeight || 40
+        var small = Spacing.inputHeightSmall || 32
+        var large = Spacing.inputHeightLarge || 48
+        var medium = Spacing.inputHeight || 40
         
         switch(size) {
             case ModernInput.Size.Small: return small
@@ -208,29 +203,29 @@ Item {
     
     function getTextFont() {
         switch(size) {
-            case ModernInput.Size.Small: return theme.typography.bodySmall
-            case ModernInput.Size.Large: return theme.typography.bodyLarge
-            default: return theme.typography.bodyMedium
+            case ModernInput.Size.Small: return { pixelSize: 12 }
+            case ModernInput.Size.Large: return { pixelSize: 16 }
+            default: return { pixelSize: 14 }
         }
     }
     
     function getLabelFont() {
         if (isFloating) {
-            return theme.typography.labelMedium
+            return { pixelSize: 12, weight: Font.Medium }
         }
         return getTextFont()
     }
     
     function getBackgroundColor() {
-        if (hasError) return theme.colors.errorContainer
-        if (focused) return theme.colors.surface
-        return theme.colors.inputBackground
+        if (hasError) return Colors.errorContainer
+        if (focused) return Colors.surface
+        return Colors.inputBackground
     }
     
     function getBorderColor() {
-        if (hasError) return theme.colors.error
-        if (focused) return theme.colors.primary
-        return theme.colors.inputBorder
+        if (hasError) return Colors.error
+        if (focused) return Colors.primary
+        return Colors.inputBorder
     }
     
     function getBorderWidth() {
@@ -238,31 +233,31 @@ Item {
     }
     
     function getTextColor() {
-        if (!textField.enabled) return theme.colors.surfaceVariantText
-        return theme.colors.inputText
+        if (!textField.enabled) return Colors.surfaceVariantText
+        return Colors.inputText
     }
     
     function getPlaceholderColor() {
-        return theme.colors.inputPlaceholder
+        return Colors.inputPlaceholder
     }
     
     function getLabelColor() {
-        if (hasError) return theme.colors.error
-        if (focused) return theme.colors.primary
-        return theme.colors.surfaceVariantText
+        if (hasError) return Colors.error
+        if (focused) return Colors.primary
+        return Colors.surfaceVariantText
     }
     
     function getIconColor() {
-        if (hasError) return theme.colors.error
-        if (focused) return theme.colors.primary
-        return theme.colors.surfaceVariantText
+        if (hasError) return Colors.error
+        if (focused) return Colors.primary
+        return Colors.surfaceVariantText
     }
     
-    function focus() {
+    function focusField() {
         textField.forceActiveFocus()
     }
     
-    function clear() {
+    function clearText() {
         textField.clear()
     }
 } 

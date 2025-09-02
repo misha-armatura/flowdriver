@@ -2,6 +2,8 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import FlowDriver.UI 1.0
+import "components"
+import "theme"
 
 Rectangle {
     id: root
@@ -11,16 +13,20 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 16
+        anchors.margins: Spacing.md
+        spacing: Spacing.md
 
         // Auth type selection
-        ComboBox {
+        SimpleAppComboBox {
             id: authTypeCombo
             Layout.fillWidth: true
+            label: "Authentication Type"
+            emoji: "🔐"
             model: ["None", "Basic", "Bearer", "API Key"]
             currentIndex: root.model ? root.model.authType : 0
-            onCurrentIndexChanged: if (root.model) root.model.authType = currentIndex
+            onActivated: function(index) {
+                if (root.model) root.model.authType = index
+            }
         }
 
         // Parameters section
@@ -31,73 +37,76 @@ Rectangle {
 
             Item { }
 
-            // Basic Auth
-            GridLayout {
-                columns: 2
-                rowSpacing: 8
-                columnSpacing: 8
+            // Basic auth
+            ColumnLayout {
+                spacing: Spacing.md
 
-                Label { text: "Username:" }
-                TextField {
+                SimpleAppTextField {
                     id: usernameField
                     Layout.fillWidth: true
+                    label: "Username"
+                    emoji: "👤"
                     placeholderText: "Enter username"
                     text: root.model ? root.model.username : ""
                     onTextChanged: if (root.model) root.model.username = text
                 }
 
-                Label { text: "Password:" }
-                TextField {
+                SimpleAppTextField {
                     id: passwordField
                     Layout.fillWidth: true
+                    label: "Password"
+                    emoji: "🔒"
                     placeholderText: "Enter password"
-                    echoMode: TextInput.Password
                     text: root.model ? root.model.password : ""
                     onTextChanged: if (root.model) root.model.password = text
                 }
             }
 
-            // Bearer Token
+            // Bearer token
             ColumnLayout {
-                spacing: 8
+                spacing: Spacing.md
 
-                Label { text: "Token:" }
-                TextField {
+                SimpleAppTextField {
                     Layout.fillWidth: true
+                    label: "Bearer Token"
+                    emoji: "🎫"
                     placeholderText: "Enter bearer token"
                     text: root.model ? root.model.token : ""
                     onTextChanged: if (root.model) root.model.token = text
                 }
             }
 
-            // API Key
-            GridLayout {
-                columns: 2
-                rowSpacing: 8
-                columnSpacing: 8
+            // API key
+            ColumnLayout {
+                spacing: Spacing.md
 
-                Label { text: "Key Name:" }
-                TextField {
+                SimpleAppTextField {
                     Layout.fillWidth: true
+                    label: "Key Name"
+                    emoji: "🏷️"
                     placeholderText: "Enter key name (e.g. 'X-API-Key')"
                     text: root.model ? root.model.apiKeyName : ""
                     onTextChanged: if (root.model) root.model.apiKeyName = text
                 }
 
-                Label { text: "Key Value:" }
-                TextField {
+                SimpleAppTextField {
                     Layout.fillWidth: true
+                    label: "Key Value"
+                    emoji: "🔑"
                     placeholderText: "Enter API key"
                     text: root.model ? root.model.apiKeyValue : ""
                     onTextChanged: if (root.model) root.model.apiKeyValue = text
                 }
 
-                Label { text: "Location:" }
-                ComboBox {
+                SimpleAppComboBox {
                     Layout.fillWidth: true
+                    label: "Location"
+                    emoji: "📍"
                     model: ["Header", "Query Parameter"]
                     currentIndex: root.model ? root.model.apiKeyLocation : 0
-                    onCurrentIndexChanged: if (root.model) root.model.apiKeyLocation = currentIndex
+                    onActivated: function(index) {
+                        if (root.model) root.model.apiKeyLocation = index
+                    }
                 }
             }
         }

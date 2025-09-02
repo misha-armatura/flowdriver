@@ -2,20 +2,18 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import FlowDriver.UI 1.0
+import "theme"
 
 Rectangle {
     id: root
     color: "transparent"
     
-    // Get theme from parent (main.qml)
-    property var theme: parent.theme || null
-    
     property HeadersModel model: null
     
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: theme.spacing.md
-        spacing: theme.spacing.md
+        anchors.margins: Spacing.md
+        spacing: Spacing.md
         
         ModernButton {
             Layout.fillWidth: true
@@ -34,8 +32,9 @@ Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
             model: root.model
-            spacing: theme.spacing.sm
+            spacing: Spacing.sm
             clip: true
+            ScrollBar.vertical: ScrollBar { }
             
             delegate: HeaderRow {
                 width: headersList.width
@@ -55,8 +54,8 @@ Rectangle {
             Text {
                 anchors.centerIn: parent
                 text: "No headers added yet.\nClick 'Add Header' to get started."
-                color: theme.colors.surfaceVariantText
-                font: theme.typography.bodyMedium
+                color: Colors.surfaceVariantText
+                font.pixelSize: 14
                 horizontalAlignment: Text.AlignHCenter
                 visible: headersList.count === 0
             }

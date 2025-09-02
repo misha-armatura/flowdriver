@@ -1,18 +1,14 @@
 import QtQuick
+import "../theme"
 
 Item {
     id: loadingOverlay
     
-    // Get theme from parent
-    property var theme: parent.theme || null
-    
-    // Public properties
     property bool isVisible: false
     property string message: "Loading..."
     property bool blocking: true
     property real backgroundOpacity: 0.6
     
-    // Size variants
     enum Size {
         Small,
         Medium,
@@ -21,13 +17,14 @@ Item {
     property int size: LoadingOverlay.Size.Medium
     
     anchors.fill: parent
-    z: theme.spacing.zIndexModal
+    z: 2000
     visible: isVisible
     opacity: isVisible ? 1 : 0
     
+    // Smooth opacity animation
     Behavior on opacity {
         NumberAnimation { 
-            duration: theme.spacing.animationMedium
+            duration: Spacing.animationFast
             easing.type: Easing.OutCubic
         }
     }
@@ -35,7 +32,7 @@ Item {
     // Background overlay
     Rectangle {
         anchors.fill: parent
-        color: theme.colors.surfaceText
+        color: Colors.secondaryText
         opacity: backgroundOpacity
         visible: blocking
         
@@ -46,110 +43,66 @@ Item {
         }
     }
     
-    // Loading container
+    // Loading dialog
     Rectangle {
-        id: loadingContainer
+        id: loadingDialog
         anchors.centerIn: parent
-        width: getContainerSize()
-        height: width
-        radius: theme.spacing.radiusLg
-        color: theme.colors.surface
-        border.width: 1
-        border.color: theme.colors.outlineVariant
+        width: 280
+        height: 140
+        radius: Spacing.radiusMd
+        color: Colors.surface
+        
+        // Shadow
+        Rectangle {
+            anchors.fill: parent
+            anchors.topMargin: Spacing.xs
+            anchors.leftMargin: 2
+            radius: parent.radius
+            color: Colors.cardElevation
+            z: -1
+        }
         
         Column {
             anchors.centerIn: parent
-            spacing: theme.spacing.md
+            spacing: Spacing.lg
             
-            // Spinner
-            Item {
-                id: spinnerContainer
-                width: getSpinnerSize()
-                height: width
+            // Green circle
+            Rectangle {
+                width: Spacing.iconXl
+                height: Spacing.iconXl
+                radius: Spacing.iconXl / 2
+                color: Colors.primary
                 anchors.horizontalCenter: parent.horizontalCenter
                 
-                // Outer ring
+                // Inner white circle
                 Rectangle {
-                    id: outerRing
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: getSpinnerStroke()
-                    border.color: theme.colors.primary
-                    opacity: 0.2
-                }
-                
-                // Spinning arc
-                Rectangle {
-                    id: spinningArc
-                    anchors.fill: parent
-                    radius: width / 2
-                    color: "transparent"
-                    border.width: getSpinnerStroke()
-                    border.color: theme.colors.primary
-                    
-                    // Create arc effect by masking
-                    Rectangle {
-                        width: parent.width / 2
-                        height: parent.height / 2
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        color: theme.colors.surface
-                    }
-                    
-                    Rectangle {
-                        width: parent.width / 2
-                        height: parent.height / 2
-                        anchors.left: parent.left
-                        anchors.top: parent.top
-                        color: theme.colors.surface
-                    }
-                    
-                    Rectangle {
-                        width: parent.width / 2
-                        height: parent.height / 2
-                        anchors.left: parent.left
-                        anchors.bottom: parent.bottom
-                        color: theme.colors.surface
-                    }
-                    
-                    RotationAnimation on rotation {
-                        loops: Animation.Infinite
-                        from: 0
-                        to: 360
-                        duration: 1000
-                        running: loadingOverlay.isVisible
-                        easing.type: Easing.Linear
-                    }
-                }
-                
-                // Center dot
-                Rectangle {
-                    width: getSpinnerStroke() * 2
-                    height: width
-                    radius: width / 2
-                    color: theme.colors.primary
+                    width: Spacing.iconMd
+                    height: Spacing.iconMd
+                    radius: Spacing.iconMd / 2
+                    color: Colors.primaryText
                     anchors.centerIn: parent
+                    
+                    // Small green dot in center
+                    Rectangle {
+                        width: Spacing.xs * 1.5
+                        height: Spacing.xs * 1.5
+                        radius: Spacing.xs * 0.75
+                        color: Colors.primary
+                        anchors.centerIn: parent
+                    }
                 }
             }
             
             // Loading message
             Text {
                 text: message
-                font: getMessageFont()
-                color: theme.colors.surfaceText
+                font.family: "Inter"
+                font.pixelSize: 14
+                font.weight: Font.Medium
+                color: Colors.backgroundText
                 anchors.horizontalCenter: parent.horizontalCenter
                 horizontalAlignment: Text.AlignHCenter
                 visible: message !== ""
-            }
-        }
-        
-        // Scale animation on show/hide
-        scale: loadingOverlay.isVisible ? 1.0 : 0.8
-        Behavior on scale {
-            NumberAnimation {
-                duration: theme.spacing.animationMedium
-                easing.type: Easing.OutBack
             }
         }
     }
@@ -180,11 +133,7 @@ Item {
     }
     
     function getMessageFont() {
-        switch(size) {
-            case LoadingOverlay.Size.Small: return theme.typography.bodySmall
-            case LoadingOverlay.Size.Large: return theme.typography.bodyLarge
-            default: return theme.typography.bodyMedium
-        }
+        return Qt.font({ family: "Inter", pixelSize: 14, weight: Font.Medium })
     }
     
     // Public methods
@@ -198,4 +147,4 @@ Item {
     function hide() {
         isVisible = false
     }
-} 
+}

@@ -4,8 +4,8 @@ import QtQuick.Layouts
 import QtQuick.Window
 import FlowDriver.UI 1.0
 import "components" as Components
-import Theme 1.0
-import "views" as Views
+import "components"
+import "theme"
 
 ApplicationWindow {
     id: mainWindow
@@ -15,142 +15,52 @@ ApplicationWindow {
     title: "FlowDriver"
     minimumWidth: 800
     minimumHeight: 600
-    
-    // Models
-    WorkspaceModel {
-        id: workspaceModel
-    }
-    
+
     // Main layout
     ColumnLayout {
         anchors.fill: parent
+        anchors.bottomMargin: Spacing.footerHeight
         spacing: 0
-        
-        // Header bar
-        Rectangle {
-            Layout.fillWidth: true
-            height: Theme.spacing.headerHeight
-            color: Theme.colors.surfaceVariant
-            border.width: 1
-            border.color: Theme.colors.outlineVariant
-            z: Theme.spacing.zIndexRaised
-            
-            RowLayout {
-                anchors.fill: parent
-                anchors.margins: Theme.spacing.sm
-                spacing: Theme.spacing.sm
-                
-                // Protocol selector
-                ComboBox {
-                    id: protocolSelector
-                    Layout.preferredWidth: 120
-                    model: ["REST", "gRPC", "WebSocket", "ZeroMQ"]
-                    currentIndex: model.indexOf(requestManager.currentProtocol)
-                    
-                    onCurrentTextChanged: {
-                        if (currentText !== requestManager.currentProtocol) {
-                            requestManager.setProtocol(currentText)
-                        }
-                    }
-                }
-                
-                // Workspace selector
-                ComboBox {
-                    Layout.fillWidth: true
-                    Layout.maximumWidth: 300
-                    model: workspaceModel
-                    textRole: "name"
-                    valueRole: "path"
-                    enabled: workspaceModel.hasWorkspaces
-                    currentIndex: -1
-                    
-                    onCurrentValueChanged: {
-                        if (currentValue) {
-                            workspaceModel.currentWorkspace = currentValue
-                        }
-                    }
-                    
-                    // Workspace actions menu
-                    MenuBar {
-                        Menu {
-                            id: workspaceMenu
-                            
-                            MenuItem {
-                                text: qsTr("New Workspace")
-                                onTriggered: workspaceDialog.newWorkspaceDialog.open()
-                            }
-                        }
-                    }
-                }
-                
-                // No workspace message
-                Text {
-                    visible: !workspaceModel.hasWorkspaces
-                    text: qsTr("Create or select a workspace to get started")
-                    font: Theme.typography.bodyMedium
-                    color: Theme.colors.surfaceVariantText
-                }
-                
-                Item { Layout.fillWidth: true }
-                
-                // Connection status indicator
-                Rectangle {
-                    Layout.preferredWidth: 12
-                    Layout.preferredHeight: 12
-                    radius: 6
-                    color: requestManager.isConnected ? Theme.colors.success : Theme.colors.outline
-                    visible: requestManager.currentProtocol !== "REST"
-                    
-                    SequentialAnimation on opacity {
-                        running: requestManager.isConnected && requestManager.currentProtocol !== "REST"
-                        loops: Animation.Infinite
-                        NumberAnimation { from: 1; to: 0.3; duration: 1000 }
-                        NumberAnimation { from: 0.3; to: 1; duration: 1000 }
-                    }
-                }
-                
-                Text {
-                    text: requestManager.isConnected ? "Connected" : "Disconnected"
-                    font: Theme.typography.labelMedium
-                    color: requestManager.isConnected ? Theme.colors.success : Theme.colors.outline
-                    visible: requestManager.currentProtocol !== "REST"
-                }
-            }
-        }
-        
-        // Main content area with improved layout
+               
+        // Main content area
         SplitView {
             Layout.fillWidth: true
             Layout.fillHeight: true
             orientation: Qt.Vertical
             
+            // Smooth transitions when protocol changes
+            Behavior on opacity {
+                NumberAnimation { duration: Spacing.animationMedium; easing.type: Easing.OutCubic }
+            }
+            
             // Request builder section
-            ModernCard {
+            Components.ModernCard {
                 SplitView.fillWidth: true
                 SplitView.preferredHeight: parent.height * 0.6
                 SplitView.minimumHeight: 400
-                elevation: Theme.spacing.elevationLow
+                SplitView.minimumWidth: 400
+                elevation: Spacing.elevationLow
                 
                 RequestBuilder {
                     id: requestBuilder
                     anchors.fill: parent
-                    anchors.margins: 0 // Card already provides margins
+                    anchors.margins: Spacing.sm
                     requestManager: requestManager
                 }
             }
             
             // Response section (only for REST)
-            ModernCard {
+            Components.ModernCard {
                 SplitView.fillWidth: true
                 SplitView.fillHeight: true
                 SplitView.minimumHeight: 200
                 visible: requestManager.currentProtocol === "REST"
-                elevation: Theme.spacing.elevationLow
+                elevation: Spacing.elevationLow
                 
                 ResponseViewer {
                     id: responseViewer
                     anchors.fill: parent
-                    anchors.margins: 0 // Card already provides margins
+                    anchors.margins: 0
                     responseModel: responseModel
                     requestManager: requestManager
                 }
@@ -163,21 +73,34 @@ ApplicationWindow {
         id: appLoadingOverlay
         anchors.fill: parent
         size: LoadingOverlay.Size.Medium
-        // Will be controlled by various operations
+        isVisible: requestManager.isLoading
+        message: {
+            if (requestManager.isLoading) {
+                switch(requestManager.currentProtocol) {
+                    case "REST": return "📡 Sending REST request..."
+                    case "WebSocket": return "🔌 Connecting to WebSocket..."
+                    case "ZeroMQ": return "📡 Connecting to ZeroMQ..."
+                    case "gRPC": return "⚡ Executing gRPC request..."
+                    default: return "📤 Processing request..."
+                }
+            }
+            return "Loading..."
+        }
+        blocking: requestManager.isLoading
     }
     
-    // Error banner for application-wide error notifications
+    // Error banner for application wide error notifications
     ErrorBanner {
         id: appErrorBanner
         anchors {
             top: parent.top
-            topMargin: Theme.spacing.headerHeight + Theme.spacing.sm
+            topMargin: Spacing.sm
             left: parent.left
             right: parent.right
-            margins: Theme.spacing.md
+            margins: Spacing.md
         }
-        z: Theme.spacing.zIndexNotification
-        autoHideDelay: 5000 // Auto-hide after 5 seconds
+        z: Spacing.zIndexNotification
+        autoHideDelay: 4000
     }
     
     // Models for data binding
@@ -219,7 +142,6 @@ ApplicationWindow {
         id: queryModel
     }
     
-    // Export dialog
     ExportDialog {
         id: exportDialog
         
@@ -235,42 +157,35 @@ ApplicationWindow {
         }
     }
     
-    // Status bar - Fixed positioning to not overlap content
+    // Status bar
     Rectangle {
         id: statusBar
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        height: Theme.spacing.footerHeight
-        color: Theme.colors.surfaceVariant
+        height: Spacing.footerHeight
+        color: Colors.surfaceVariant
         border.width: 1
-        border.color: Theme.colors.outlineVariant
-        z: Theme.spacing.zIndexRaised // Ensure it stays on top
+        border.color: Colors.outlineVariant
+        z: Spacing.zIndexRaised
         
         RowLayout {
             anchors.fill: parent
-            anchors.margins: Theme.spacing.sm
+            anchors.margins: Spacing.sm
             
             Text {
                 text: "Ready"
-                font: Theme.typography.bodySmall
-                color: Theme.colors.surfaceVariantText
+                font.pixelSize: 12
+                color: Colors.surfaceVariantText
             }
             
             Item { Layout.fillWidth: true }
             
             Text {
-                text: `v1.0.0`
-                font: Theme.typography.bodySmall
-                color: Theme.colors.surfaceVariantText
+                text: Qt.application.version && Qt.application.version.length > 0 ? `v${Qt.application.version}` : ""
+                font.pixelSize: 12
+                color: Colors.surfaceVariantText
             }
         }
-    }
-    
-    // Add workspace dialog
-    WorkspaceDialog {
-        id: workspaceDialog
-        theme: mainWindow.theme
-        workspaceModel: mainWindow.workspaceModel
     }
 } 

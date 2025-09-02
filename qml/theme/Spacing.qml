@@ -1,3 +1,4 @@
+pragma Singleton
 import QtQuick
 
 QtObject {
@@ -96,7 +97,7 @@ QtObject {
     property int zIndexTooltip: 1200
     property int zIndexNotification: 1300
     
-    // Elevation shadows (Material Design inspired)
+    // Elevation shadows
     property int elevationNone: 0
     property int elevationLow: 1
     property int elevationMedium: 2

@@ -44,8 +44,16 @@ public:
     void applyAuth(std::vector<Header>& headers);
 
 private:
-    class Impl;
-    std::unique_ptr<Impl> pimpl_;
+    bool shouldRefreshToken() const;
+    
+    AuthType m_authType{AuthType::NONE};
+    std::string m_credentials;
+    std::string m_token;
+    TokenRefreshCallback m_refreshCallback;
+    AuthConfig m_oauthConfig;
+    std::string m_apiKeyName;
+    std::string m_apiKeyValue;
+    bool m_apiKeyInHeader;
 };
 
 } // namespace flowdriver 

@@ -35,9 +35,9 @@ struct AuthConfig {
     std::string username;
     std::string password;
     std::string token;
-    std::string api_key;
-    std::string api_key_location;
-    std::string api_key_name;
+    std::string apiKey;
+    std::string apiKeyLocation;
+    std::string apiKeyName;
 };
 
 struct RequestConfig {
@@ -51,17 +51,17 @@ struct RequestConfig {
 };
 
 struct RequestMetrics {
-    std::chrono::microseconds total_time{0};
-    std::chrono::microseconds dns_time{0};
-    std::chrono::microseconds connect_time{0};
-    std::chrono::microseconds tls_time{0};
-    std::chrono::microseconds first_byte_time{0};
-    size_t bytes_sent{0};
-    size_t bytes_received{0};
+    std::chrono::microseconds totalTime{0};
+    std::chrono::microseconds dnsTime{0};
+    std::chrono::microseconds connectTime{0};
+    std::chrono::microseconds tlsTime{0};
+    std::chrono::microseconds firstByteTime{0};
+    size_t bytesSent{0};
+    size_t bytesReceived{0};
 };
 
 struct RequestResult {
-    int status_code{0};
+    int statusCode{0};
     std::vector<Header> headers;
     std::string body;
     RequestMetrics metrics;

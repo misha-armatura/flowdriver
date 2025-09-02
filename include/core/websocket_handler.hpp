@@ -5,19 +5,25 @@
 #include <QUrl>
 #include <QNetworkRequest>
 #include "core/error.hpp"
+#include <boost/beast/core.hpp>
 #include <boost/beast/websocket.hpp>
+#include <boost/beast/ssl.hpp>
 #include <boost/asio/ssl.hpp>
+#include <boost/asio/ip/tcp.hpp>
 #include <boost/url.hpp>
 #include <boost/url/url_view_base.hpp>
 #include <boost/url/url.hpp>
 #include <boost/url/parse.hpp>
 #include <functional>
 #include <string>
+#include <thread>
+#include <variant>
 
 namespace flowdriver {
 
 class WebSocketHandler : public ProtocolHandler {
     Q_OBJECT
+    Q_DISABLE_COPY(WebSocketHandler)
 
 public:
     using MessageCallback = std::function<void(std::string_view)>;
@@ -48,6 +54,7 @@ public:
      * @brief Close the WebSocket connection
      */
     void cancel() override;
+    void validateConfig(const RequestConfig& config) override { /* WebSocket connect validates URL in Impl */ }
 
     /**
      * @brief Set message handler callback
@@ -68,8 +75,23 @@ signals:
     void errorOccurred(const QString& message);
 
 private:
-    class Impl;
-    std::unique_ptr<Impl> pimpl_;
+    void doRead();
+    
+    boost::asio::io_context m_ioc;
+    boost::asio::ssl::context m_sslCtx;
+    boost::asio::ip::tcp::resolver m_resolver;
+    boost::asio::executor_work_guard<boost::asio::io_context::executor_type> m_workGuard;
+    std::thread m_ioThread;
+    
+    std::variant<
+        std::unique_ptr<boost::beast::websocket::stream<boost::beast::tcp_stream>>,
+        std::unique_ptr<boost::beast::websocket::stream<boost::beast::ssl_stream<boost::beast::tcp_stream>>>
+    > m_ws;
+    
+    boost::beast::flat_buffer m_readBuffer;
+    MessageCallback m_messageCallback;
+    ErrorCallback m_errorCallback;
+    std::function<void()> m_connectedCallback;
 };
 
 } // namespace flowdriver 

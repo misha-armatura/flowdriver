@@ -14,7 +14,7 @@ FileDialog {
     signal exportSaved(string filePath, string format, var responseData)
     
     onAccepted: {
-        // Convert the URL to a local file path
+        // Convert the url to a local file path
         let filePath = selectedFile.toString()
         
         // Handle file:/// prefix

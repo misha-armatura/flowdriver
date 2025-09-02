@@ -127,6 +127,7 @@ void RequestManager::executeRequest(const QString& method, const QString& url, c
         }
         
         RequestConfig config = prepareConfig(method, url, headers, body);
+        // Allow setting timeout via UI later; default from types.hpp already set
         
         if (m_authModel) {
             auto authHeaders = m_authModel->getAuthHeaders();
@@ -138,6 +139,8 @@ void RequestManager::executeRequest(const QString& method, const QString& url, c
             }
         }
         
+        // Validate early
+        m_restHandler->validateConfig(config);
         m_currentRequest = m_restHandler->executeAsync(config);
         
         // Timer to check for completion of request
@@ -197,7 +200,7 @@ void RequestManager::initializeProtocolHandler() {
                     [this](const std::string& msg) {
                         QVariantMap response;
                         response["body"] = QString::fromStdString(msg);
-                        response["status_code"] = 200;
+                        response["statusCode"] = 200;
                         emit responseReceived(response);
                     });
             m_handler = m_wsHandler.get();
@@ -216,7 +219,7 @@ void RequestManager::initializeProtocolHandler() {
                                 m_currentRole == "ROUTER") {
                                 QVariantMap response;
                                 response["body"] = message;
-                                response["status_code"] = 200;
+                                response["statusCode"] = 200;
                                 emit responseReceived(response);
                             }
                         });
@@ -258,7 +261,7 @@ RequestConfig RequestManager::prepareConfig(const QString& method, const QString
 void RequestManager::handleZMQMessage(const std::string& message) {
     QVariantMap response;
     response["body"] = QString::fromStdString(message);
-    response["status_code"] = 200;
+    response["statusCode"] = 200;
     response["content_type"] = "application/json";
 
     emit responseReceived(response);
@@ -290,7 +293,7 @@ void RequestManager::executeZMQRequest(const QString& method, const QString& end
         if (!result.body.empty() && role == "REQUESTER") {
             QVariantMap response;
             response["body"] = QString::fromStdString(result.body);
-            response["status_code"] = 200;
+            response["statusCode"] = 200;
             emit responseReceived(response);
         }
         
@@ -404,6 +407,19 @@ void RequestManager::executeGrpcRequest(const QString& requestBody) {
         RequestConfig config;
         config.body = requestBody.isEmpty() ? "{}" : requestBody.toStdString();
         config.url = m_grpcEndpoint.toStdString();
+        // Attach auth headers as metadata for gRPC
+        if (m_authModel) {
+            auto authHeaders = m_authModel->getAuthHeaders();
+            if (!authHeaders.isEmpty()) {
+                m_grpcHandler->setAuthMetadata(authHeaders);
+            }
+        }
+        // Apply SSL credential material if provided
+        if (m_grpcUseSSL) {
+            m_grpcHandler->setSslCredentials(m_rootCertPem.toStdString(),
+                                             m_clientCertPem.toStdString(),
+                                             m_clientKeyPem.toStdString());
+        }
         
         qDebug() << "Executing gRPC request with config:";
         qDebug() << "- URL:" << QString::fromStdString(config.url);
@@ -411,10 +427,10 @@ void RequestManager::executeGrpcRequest(const QString& requestBody) {
         
         RequestResult result = m_grpcHandler->execute(config);
         
-        if (result.status_code != 200) {
+        if (result.statusCode != 200) {
             QString errorMsg = QString::fromStdString(result.error);
             if (errorMsg.isEmpty()) {
-                errorMsg = QString("gRPC request failed with status code: %1").arg(result.status_code);
+                errorMsg = QString("gRPC request failed with status code: %1").arg(result.statusCode);
             }
             emit errorOccurred(errorMsg);
         }
@@ -450,7 +466,7 @@ void RequestManager::checkRequest() {
             RequestResult result = m_currentRequest.get();
 
             qDebug() << "Request result:";
-            qDebug() << "- Status code:" << result.status_code;
+            qDebug() << "- Status code:" << result.statusCode;
             qDebug() << "- Body:" << QString::fromStdString(result.body);
             qDebug() << "- Error:" << QString::fromStdString(result.error);
 
@@ -460,7 +476,7 @@ void RequestManager::checkRequest() {
             m_lastResponse = response;  // Store the last response
             emit responseReceived(response);
 
-            qDebug() << "Request completed with status code:" << result.status_code;
+            qDebug() << "Request completed with status code:" << result.statusCode;
             qDebug() << "Response body:" << QString::fromStdString(result.body);
 
         } catch (const std::exception& e) {
@@ -526,6 +542,7 @@ void RequestManager::loadGrpcProtoFile(const QString& path) {
         }
 
         emit grpcServicesChanged();
+        emit grpcMethodsChanged();
     } catch (const Error& e) {
         emit errorOccurred(QString::fromStdString(e.what()));
     }
@@ -547,6 +564,7 @@ void RequestManager::setGrpcService(const QString& service) {
                 QStringList methods = m_grpcHandler->getServiceMethods(service.toStdString());
                 m_grpcServiceMethods[service] = methods;
                 qDebug() << "Updated methods for service" << service << ":" << methods;
+                emit grpcMethodsChanged();
             } catch (const Error& e) {
                 emit errorOccurred(QString::fromStdString(e.what()));
             }
@@ -559,6 +577,7 @@ void RequestManager::setGrpcMethod(const QString& method) {
         m_currentGrpcMethod = method;
         if (m_grpcHandler) {
             m_grpcHandler->setMethod(method.toStdString());
+            emit currentMethodStreamTypeChanged();
         }
     }
 }
@@ -584,6 +603,19 @@ void RequestManager::setGrpcUseSSL(bool use) {
             m_grpcHandler->setUseSSL(use);
         }
         emit grpcUseSSLChanged();
+    }
+}
+
+void RequestManager::setGrpcSslPem(const QString& rootCertPem,
+                                   const QString& clientCertPem,
+                                   const QString& clientKeyPem) {
+    m_rootCertPem = rootCertPem;
+    m_clientCertPem = clientCertPem;
+    m_clientKeyPem = clientKeyPem;
+    if (m_grpcHandler && m_grpcUseSSL) {
+        m_grpcHandler->setSslCredentials(m_rootCertPem.toStdString(),
+                                         m_clientCertPem.toStdString(),
+                                         m_clientKeyPem.toStdString());
     }
 }
 
@@ -657,7 +689,7 @@ Q_INVOKABLE void RequestManager::saveResponseToFile(const QString& filePath, con
         out << "<style>body{font-family:sans-serif;margin:20px}pre{background:#f5f5f5;padding:10px;border-radius:5px}</style>\n";
         out << "</head>\n<body>\n";
         out << "<h1>Response</h1>\n";
-        out << "<h2>Status: " << response["status_code"].toInt() << "</h2>\n";
+        out << "<h2>Status: " << response["statusCode"].toInt() << "</h2>\n";
         out << "<h3>Headers:</h3>\n<ul>\n";
         
         for (const QVariant& header : response["headers"].toList()) {
@@ -679,6 +711,208 @@ Q_INVOKABLE void RequestManager::saveResponseToFile(const QString& filePath, con
 
 void RequestManager::clearMessages() {
     emit messagesCleared();
+}
+
+// Streaming implementation
+void RequestManager::startGrpcServerStreaming(const QString& requestBody) {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    if (m_grpcStreamingActive) {
+        emit errorOccurred("gRPC streaming already active");
+        return;
+    }
+    
+    try {
+        m_isLoading = true;
+        emit loadingChanged();
+        m_grpcStreamingActive = true;
+        emit grpcStreamingActiveChanged();
+        
+        // Prepare config
+        RequestConfig config;
+        config.body = requestBody.toStdString();
+        config.timeout = std::chrono::milliseconds(30000); // 30 second timeout
+        
+        // Connect signals if not already connected
+        connectGrpcStreamingSignals();
+        
+        m_grpcHandler->startServerStreaming(config);
+    } catch (const std::exception& e) {
+        m_isLoading = false;
+        emit loadingChanged();
+        m_grpcStreamingActive = false;
+        emit grpcStreamingActiveChanged();
+        emit errorOccurred("Failed to start server streaming: " + QString::fromStdString(e.what()));
+    }
+}
+
+void RequestManager::startGrpcClientStreaming() {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    if (m_grpcStreamingActive) {
+        emit errorOccurred("gRPC streaming already active");
+        return;
+    }
+    
+    try {
+        m_isLoading = true;
+        emit loadingChanged();
+        m_grpcStreamingActive = true;
+        emit grpcStreamingActiveChanged();
+        
+        // Prepare config
+        RequestConfig config;
+        config.timeout = std::chrono::milliseconds(30000); // 30 second timeout
+        
+        // Connect signals if not already connected
+        connectGrpcStreamingSignals();
+        
+        m_grpcHandler->startClientStreaming(config);
+    } catch (const std::exception& e) {
+        m_isLoading = false;
+        emit loadingChanged();
+        m_grpcStreamingActive = false;
+        emit grpcStreamingActiveChanged();
+        emit errorOccurred("Failed to start client streaming: " + QString::fromStdString(e.what()));
+    }
+}
+
+void RequestManager::startGrpcBidirectionalStreaming() {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    if (m_grpcStreamingActive) {
+        emit errorOccurred("gRPC streaming already active");
+        return;
+    }
+    
+    try {
+        m_isLoading = true;
+        emit loadingChanged();
+        m_grpcStreamingActive = true;
+        emit grpcStreamingActiveChanged();
+        
+        // Prepare config
+        RequestConfig config;
+        config.timeout = std::chrono::milliseconds(30000); // 30 second timeout
+        
+        // Connect signals if not already connected
+        connectGrpcStreamingSignals();
+        
+        m_grpcHandler->startBidirectionalStreaming(config);
+    } catch (const std::exception& e) {
+        m_isLoading = false;
+        emit loadingChanged();
+        m_grpcStreamingActive = false;
+        emit grpcStreamingActiveChanged();
+        emit errorOccurred("Failed to start bidirectional streaming: " + QString::fromStdString(e.what()));
+    }
+}
+
+void RequestManager::sendGrpcStreamMessage(const QString& message) {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    if (!m_grpcStreamingActive) {
+        emit errorOccurred("No active gRPC stream");
+        return;
+    }
+    
+    try {
+        m_grpcHandler->sendStreamMessage(message.toStdString());
+        emit messageSent(message);
+    } catch (const std::exception& e) {
+        emit errorOccurred("Failed to send stream message: " + QString::fromStdString(e.what()));
+    }
+}
+
+void RequestManager::finishGrpcClientStream() {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    try {
+        m_grpcHandler->finishClientStream();
+    } catch (const std::exception& e) {
+        emit errorOccurred("Failed to finish client stream: " + QString::fromStdString(e.what()));
+    }
+}
+
+void RequestManager::cancelGrpcStream() {
+    if (!m_grpcHandler) {
+        emit errorOccurred("gRPC handler not available");
+        return;
+    }
+    
+    try {
+        m_grpcHandler->cancelStream();
+        m_isLoading = false;
+        emit loadingChanged();
+        m_grpcStreamingActive = false;
+        emit grpcStreamingActiveChanged();
+    } catch (const std::exception& e) {
+        emit errorOccurred("Failed to cancel stream: " + QString::fromStdString(e.what()));
+    }
+}
+
+QString RequestManager::getMethodStreamType(const QString& service, const QString& method) const {
+    if (!m_grpcHandler) {
+        return "🔄 Unary";
+    }
+    
+    try {
+        return m_grpcHandler->getMethodStreamTypeString(service.toStdString(), method.toStdString());
+    } catch (const std::exception& e) {
+        qDebug() << "Failed to get method stream type:" << e.what();
+        return "🔄 Unary";
+    }
+}
+
+QString RequestManager::getCurrentMethodStreamType() const {
+    if (m_currentGrpcService.isEmpty() || m_currentGrpcMethod.isEmpty()) {
+        return "🔄 Unary";
+    }
+    
+    return getMethodStreamType(m_currentGrpcService, m_currentGrpcMethod);
+}
+
+void RequestManager::connectGrpcStreamingSignals() {
+    if (!m_grpcHandler) {
+        return;
+    }
+    
+    // Connect streaming signals (use Qt::UniqueConnection to avoid duplicates)
+    connect(m_grpcHandler.get(), &GrpcHandler::streamMessageReceived,
+            this, &RequestManager::grpcStreamMessageReceived, Qt::UniqueConnection);
+    
+    connect(m_grpcHandler.get(), &GrpcHandler::streamFinished,
+            this, [this]() {
+                m_isLoading = false;
+        emit loadingChanged();
+                m_grpcStreamingActive = false;
+                emit grpcStreamingActiveChanged();
+                emit grpcStreamFinished();
+            }, Qt::UniqueConnection);
+    
+    connect(m_grpcHandler.get(), &GrpcHandler::streamError,
+            this, [this](const QString& error) {
+                m_isLoading = false;
+        emit loadingChanged();
+                m_grpcStreamingActive = false;
+                emit grpcStreamingActiveChanged();
+                emit grpcStreamError(error);
+            }, Qt::UniqueConnection);
 }
 
 } // namespace flowdriver::ui 

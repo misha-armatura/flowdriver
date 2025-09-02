@@ -24,9 +24,12 @@ class RequestManager : public QObject {
     Q_PROPERTY(bool isConnected READ isConnected NOTIFY connectionStatusChanged)
     Q_PROPERTY(AuthModel* authModel READ getAuthModel WRITE setAuthModel NOTIFY authModelChanged)
     Q_PROPERTY(QStringList availableGrpcServices READ getAvailableGrpcServices NOTIFY grpcServicesChanged)
+    Q_PROPERTY(QStringList currentGrpcMethods READ getCurrentGrpcMethods NOTIFY grpcMethodsChanged)
     Q_PROPERTY(QString grpcEndpoint READ getGrpcEndpoint WRITE setGrpcEndpoint NOTIFY grpcEndpointChanged)
     Q_PROPERTY(bool grpcUseSSL READ getGrpcUseSSL WRITE setGrpcUseSSL NOTIFY grpcUseSSLChanged)
     Q_PROPERTY(QString protoFilePath READ getProtoFilePath WRITE setProtoFilePath NOTIFY protoFilePathChanged)
+    Q_PROPERTY(bool grpcStreamingActive READ isGrpcStreamingActive NOTIFY grpcStreamingActiveChanged)
+    Q_PROPERTY(QString currentMethodStreamType READ getCurrentMethodStreamType NOTIFY currentMethodStreamTypeChanged)
 
 public:
     explicit RequestManager(QObject* parent = nullptr);
@@ -68,10 +71,25 @@ public:
     Q_INVOKABLE QStringList getGrpcMethods(const QString& service);
     Q_INVOKABLE void setGrpcService(const QString& service);
     Q_INVOKABLE void setGrpcMethod(const QString& method);
+    Q_INVOKABLE void setGrpcSslPem(const QString& rootCertPem,
+                                   const QString& clientCertPem,
+                                   const QString& clientKeyPem);
+
+    // Streaming methods
+    Q_INVOKABLE void startGrpcServerStreaming(const QString& requestBody);
+    Q_INVOKABLE void startGrpcClientStreaming();
+    Q_INVOKABLE void startGrpcBidirectionalStreaming();
+    Q_INVOKABLE void sendGrpcStreamMessage(const QString& message);
+    Q_INVOKABLE void finishGrpcClientStream();
+    Q_INVOKABLE void cancelGrpcStream();
+    Q_INVOKABLE QString getMethodStreamType(const QString& service, const QString& method) const;
 
     QStringList getAvailableGrpcServices() const { return m_grpcServices; }
+    QStringList getCurrentGrpcMethods() const { return m_grpcServiceMethods.value(m_currentGrpcService, {}); }
     QString getGrpcEndpoint() const { return m_grpcEndpoint; }
     bool getGrpcUseSSL() const { return m_grpcUseSSL; }
+    bool isGrpcStreamingActive() const { return m_grpcStreamingActive; }
+    QString getCurrentMethodStreamType() const;
 
     void setGrpcEndpoint(const QString& endpoint);
     void setGrpcUseSSL(bool use);
@@ -104,12 +122,20 @@ signals:
     void connectionStatusChanged();
     void authModelChanged();
     void grpcServicesChanged();
+    void grpcMethodsChanged();
     void grpcEndpointChanged();
     void grpcUseSSLChanged();
     void protoFilePathChanged();
     void exportRequested(const QString& format, const QVariantMap& response);
     void exportCompleted();
     void messagesCleared();
+    
+    // Streaming signals
+    void grpcStreamingActiveChanged();
+    void currentMethodStreamTypeChanged();
+    void grpcStreamMessageReceived(const QString& message);
+    void grpcStreamFinished();
+    void grpcStreamError(const QString& error);
 
 private:
     void initializeProtocolHandler();
@@ -139,7 +165,7 @@ private:
     // Helper to convert RequestResult to QVariantMap
     static QVariantMap convertResultToVariantMap(const RequestResult& result) {
         QVariantMap response;
-        response["status_code"] = result.status_code;
+        response["statusCode"] = result.statusCode;
         response["body"] = QString::fromStdString(result.body);
         response["error"] = QString::fromStdString(result.error);
         
@@ -170,6 +196,7 @@ private:
 
     void handleZMQMessage(const std::string& message);
     void handleZMQError(const QString& error);
+    void connectGrpcStreamingSignals();
 
     QStringList m_grpcServices;
     QString m_grpcEndpoint{"localhost:50051"};
@@ -177,8 +204,14 @@ private:
     QString m_currentGrpcService;
     QString m_currentGrpcMethod;
     QMap<QString, QStringList> m_grpcServiceMethods;
+    QString m_rootCertPem;
+    QString m_clientCertPem;
+    QString m_clientKeyPem;
 
     QString m_protoFilePath;
+    
+    // Streaming state
+    bool m_grpcStreamingActive{false};
 
 private slots:
     void onWebSocketConnected() {
