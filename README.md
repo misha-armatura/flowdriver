@@ -175,14 +175,26 @@ Troubleshooting
 - **ZeroMQ not found**: Install libzmq3-dev and libcppzmq-dev
 
 ### Common Issues with FetchContent Mode:
-- **Long build times**: This is expected for the first build
+- **Long build times**: This is expected for the first build (~15-30 minutes)
 - **Network issues**: Ensure internet connection for downloading dependencies
 - **Disk space**: FetchContent mode requires more disk space (~2GB)
+- **gRPC dependency conflicts**: Complex Abseil export target issues with newer gRPC versions
+- **Ubuntu 24**: May have specific issues with gRPC v1.60+, fixed in updated CMake
 
 ### Solutions:
-1. **Switch build modes**: If system libraries cause issues, try FetchContent mode
-2. **Clean build**: Remove build directory and rebuild
+1. **Switch build modes**: If system libraries cause issues, try FetchContent mode and vice versa
+2. **Clean build**: Remove build directory and rebuild completely
+   ```bash
+   rm -rf build && mkdir build && cd build
+   ```
 3. **Check Qt6 installation**: Ensure Qt6 is properly installed and in PATH
+4. **For Ubuntu 24 FetchContent issues**: The CMake has been updated to use gRPC v1.54.3 which has better CMake support
+5. **Install system dependencies**: If FetchContent fails, install system packages instead:
+   ```bash
+   # Ubuntu/Debian - install gRPC and dependencies
+   sudo apt install libgrpc++-dev libgrpc-dev protobuf-compiler-grpc
+   cmake -DUSE_SYSTEM_LIBS=ON ..
+   ```
 
 Usage
 -----

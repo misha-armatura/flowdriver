@@ -59,45 +59,64 @@ else()
     message(STATUS "Using FetchContent to download and build libraries")
     include(FetchContent)
     
-    # Fetch gRPC and its dependencies
+    # Set policies and options for FetchContent builds
+    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)  # Allow setting options
+    set(CMAKE_POLICY_DEFAULT_CMP0063 NEW)  # Honor visibility properties
+    
+    # Disable installation for all FetchContent dependencies
+    set(ABSL_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+    set(ABSL_PROPAGATE_CXX_STD ON CACHE BOOL "" FORCE)
+    set(protobuf_INSTALL OFF CACHE BOOL "" FORCE)
+    set(gRPC_INSTALL OFF CACHE BOOL "" FORCE)
+    set(UTF8_RANGE_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+    set(RE2_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+    
+    # OpenSSL and zlib - use system versions (complex to build)
+    find_package(OpenSSL REQUIRED)
+    find_package(ZLIB REQUIRED)
+    
+    # Fetch gRPC and dependencies - use older, more stable version
     FetchContent_Declare(
         grpc
         GIT_REPOSITORY https://github.com/grpc/grpc
-        GIT_TAG        v1.60.0  # Latest stable version as of 2024
+        GIT_TAG        v1.54.3  # More stable version with better CMake support
         GIT_SUBMODULES_RECURSE ON
     )
     
-    # Configure gRPC
+    # Configure gRPC build options
     set(gRPC_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    set(gRPC_BUILD_CSHARP_EXT OFF CACHE BOOL "" FORCE) 
+    set(gRPC_BUILD_CSHARP_EXT OFF CACHE BOOL "" FORCE)
     set(gRPC_BUILD_GRPC_CSHARP_PLUGIN OFF CACHE BOOL "" FORCE)
     set(gRPC_BUILD_GRPC_NODE_PLUGIN OFF CACHE BOOL "" FORCE)
     set(gRPC_BUILD_GRPC_OBJECTIVE_C_PLUGIN OFF CACHE BOOL "" FORCE)
     set(gRPC_BUILD_GRPC_PHP_PLUGIN OFF CACHE BOOL "" FORCE)
     set(gRPC_BUILD_GRPC_PYTHON_PLUGIN OFF CACHE BOOL "" FORCE)
     set(gRPC_BUILD_GRPC_RUBY_PLUGIN OFF CACHE BOOL "" FORCE)
+    set(gRPC_BACKWARDS_COMPATIBILITY_MODE ON CACHE BOOL "" FORCE)
     
     FetchContent_MakeAvailable(grpc)
 
-    # Fetch Boost
+    # Fetch Boost - use simpler approach
     FetchContent_Declare(
-        Boost
-        GIT_REPOSITORY https://github.com/boostorg/boost.git
-        GIT_TAG boost-1.84.0
-        GIT_SHALLOW TRUE
+        boost
+        URL https://github.com/boostorg/boost/releases/download/boost-1.82.0/boost-1.82.0.tar.xz
+        DOWNLOAD_EXTRACT_TIMESTAMP ON
     )
     
     set(BOOST_ENABLE_CMAKE ON CACHE BOOL "" FORCE)
     set(BOOST_INCLUDE_LIBRARIES "system;url" CACHE STRING "" FORCE)
+    set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
     
-    FetchContent_MakeAvailable(Boost)
+    FetchContent_MakeAvailable(boost)
 
-    # Fetch nlohmann_json
+    # Fetch nlohmann_json - lightweight, no CMake issues
     FetchContent_Declare(
         nlohmann_json
         GIT_REPOSITORY https://github.com/nlohmann/json.git
         GIT_TAG v3.11.3
+        GIT_SHALLOW ON
     )
+    set(JSON_BuildTests OFF CACHE BOOL "" FORCE)
     FetchContent_MakeAvailable(nlohmann_json)
 
     # Fetch ZeroMQ
@@ -105,29 +124,30 @@ else()
         libzmq
         GIT_REPOSITORY https://github.com/zeromq/libzmq.git
         GIT_TAG v4.3.5
+        GIT_SHALLOW ON
     )
     
     set(WITH_PERF_TOOL OFF CACHE BOOL "" FORCE)
     set(ZMQ_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(ENABLE_CPACK OFF CACHE BOOL "" FORCE)
+    set(BUILD_STATIC ON CACHE BOOL "" FORCE)
+    set(BUILD_SHARED OFF CACHE BOOL "" FORCE)
     
     FetchContent_MakeAvailable(libzmq)
 
-    # Fetch cppzmq
+    # Fetch cppzmq (header-only, simple)
     FetchContent_Declare(
         cppzmq
         GIT_REPOSITORY https://github.com/zeromq/cppzmq.git
         GIT_TAG v4.10.0
+        GIT_SHALLOW ON
     )
     
     set(CPPZMQ_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     
     FetchContent_MakeAvailable(cppzmq)
-
-    # OpenSSL - still use system version as it's complex to build
-    find_package(OpenSSL REQUIRED)
     
-    # Set up aliases for consistency with system libs
+    # Set up consistent target aliases
     if(NOT TARGET gRPC::grpc++)
         add_library(gRPC::grpc++ ALIAS grpc++)
     endif()
@@ -140,14 +160,27 @@ else()
     if(NOT TARGET protobuf::protoc)
         add_library(protobuf::protoc ALIAS protoc)
     endif()
-    if(NOT TARGET Boost::system)
+    
+    # Boost targets
+    if(TARGET Boost::system AND NOT TARGET boost_system)
+        # Already has correct name
+    elseif(TARGET boost_system AND NOT TARGET Boost::system)
         add_library(Boost::system ALIAS boost_system)
     endif()
-    if(NOT TARGET Boost::url)
+    
+    if(TARGET Boost::url AND NOT TARGET boost_url)
+        # Already has correct name  
+    elseif(TARGET boost_url AND NOT TARGET Boost::url)
         add_library(Boost::url ALIAS boost_url)
     endif()
+    
+    # ZeroMQ targets
     if(NOT TARGET ZeroMQ::ZeroMQ)
-        add_library(ZeroMQ::ZeroMQ ALIAS libzmq-static)
+        if(TARGET libzmq-static)
+            add_library(ZeroMQ::ZeroMQ ALIAS libzmq-static)
+        elseif(TARGET libzmq)
+            add_library(ZeroMQ::ZeroMQ ALIAS libzmq)
+        endif()
     endif()
     
     # Set include directories for fetched libraries
@@ -193,6 +226,7 @@ target_link_libraries(flowdriver_proto
     gRPC::grpc++_reflection
 )
 
+# Link Abseil libraries (different target names for system vs FetchContent)
 if(USE_SYSTEM_LIBS)
     target_link_libraries(flowdriver_proto PUBLIC
         absl::base
@@ -202,12 +236,13 @@ if(USE_SYSTEM_LIBS)
         absl::time
     )
 else()
+    # FetchContent gRPC includes Abseil, use the actual target names
     target_link_libraries(flowdriver_proto PUBLIC
-        absl_base
-        absl_strings
-        absl_str_format
-        absl_cord
-        absl_time
+        absl::base
+        absl::strings
+        absl::str_format
+        absl::cord
+        absl::time
     )
 endif()
 
