@@ -174,12 +174,19 @@ else()
         add_library(Boost::url ALIAS boost_url)
     endif()
     
-    # ZeroMQ targets
+    # ZeroMQ targets - check what was actually built
     if(NOT TARGET ZeroMQ::ZeroMQ)
         if(TARGET libzmq-static)
             add_library(ZeroMQ::ZeroMQ ALIAS libzmq-static)
+            message(STATUS "Created ZeroMQ::ZeroMQ alias for libzmq-static")
         elseif(TARGET libzmq)
             add_library(ZeroMQ::ZeroMQ ALIAS libzmq)
+            message(STATUS "Created ZeroMQ::ZeroMQ alias for libzmq")
+        elseif(TARGET zmq)
+            add_library(ZeroMQ::ZeroMQ ALIAS zmq)
+            message(STATUS "Created ZeroMQ::ZeroMQ alias for zmq")
+        else()
+            message(WARNING "No ZeroMQ target found - available targets will be listed")
         endif()
     endif()
     
@@ -397,7 +404,11 @@ target_link_libraries(flowdriver
 
 # Link ZeroMQ to main executable
 if(USE_SYSTEM_LIBS)
-    target_link_libraries(flowdriver PRIVATE zmq)
+    if(TARGET ZeroMQ::ZeroMQ)
+        target_link_libraries(flowdriver PRIVATE ZeroMQ::ZeroMQ)
+    else()
+        target_link_libraries(flowdriver PRIVATE zmq)
+    endif()
 else()
     target_link_libraries(flowdriver PRIVATE ZeroMQ::ZeroMQ)
 endif()
