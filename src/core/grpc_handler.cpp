@@ -57,14 +57,14 @@ void GrpcHandler::loadProtoFile(const std::string& path) {
         }
 
         qDebug() << "Loaded proto file:" << QString::fromStdString(proto_file);
-        qDebug() << "Package name:" << QString::fromStdString(m_currentFile->package());
+        qDebug() << "Package name:" << QString::fromStdString(std::string(m_currentFile->package()));
         qDebug() << "Number of services:" << m_currentFile->service_count();
         
         for (int i = 0; i < m_currentFile->service_count(); i++) {
             auto service = m_currentFile->service(i);
             qDebug() << "Service" << i << ":"
-                     << "name=" << QString::fromStdString(service->name())
-                     << "full_name=" << QString::fromStdString(service->full_name());
+                     << "name=" << QString::fromStdString(std::string(service->name()))
+                     << "full_name=" << QString::fromStdString(std::string(service->full_name()));
         }
     } catch (const std::exception& e) {
         throw Error(ErrorCode::INVALID_ARGUMENT, "Failed to load proto file: " + std::string(e.what()));
@@ -75,7 +75,7 @@ QStringList GrpcHandler::getAvailableServices() const {
     QStringList services;
     if (m_currentFile) {
         for (int i = 0; i < m_currentFile->service_count(); i++) {
-            services.append(QString::fromStdString(m_currentFile->service(i)->full_name()));
+            services.append(QString::fromStdString(std::string(m_currentFile->service(i)->full_name())));
         }
     }
     qDebug() << "Available services:" << services;
@@ -102,7 +102,7 @@ QStringList GrpcHandler::getServiceMethods(const std::string& service) const {
             service_desc = m_currentFile->FindServiceByName(service_name);
         } else {
             // If no dot and no service found, try with package name
-            std::string package = m_currentFile->package();
+            std::string package = std::string(m_currentFile->package());
             if (!package.empty()) {
                 std::string full_name = package + "." + service;
                 qDebug() << "Trying with package name:" << QString::fromStdString(full_name);
@@ -115,8 +115,8 @@ QStringList GrpcHandler::getServiceMethods(const std::string& service) const {
         qDebug() << "Found service descriptor with" << service_desc->method_count() << "methods";
         for (int i = 0; i < service_desc->method_count(); i++) {
             auto method = service_desc->method(i);
-            qDebug() << "Adding method:" << QString::fromStdString(method->name());
-            methods.append(QString::fromStdString(method->name()));
+            qDebug() << "Adding method:" << QString::fromStdString(std::string(method->name()));
+            methods.append(QString::fromStdString(std::string(method->name())));
         }
     } else {
         qDebug() << "Service descriptor not found for:" << QString::fromStdString(service);
@@ -144,7 +144,7 @@ void GrpcHandler::setService(const std::string& service) {
             m_currentService = m_currentFile->FindServiceByName(service_name);
         } else {
             // If no dot and no service found, try with package name
-            std::string package = m_currentFile->package();
+            std::string package = std::string(m_currentFile->package());
             if (!package.empty()) {
                 std::string full_name = package + "." + service;
                 m_currentService = m_currentFile->FindServiceByName(full_name);
@@ -246,7 +246,7 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
             auto deadline = std::chrono::system_clock::now() + std::chrono::milliseconds(config.timeout.count());
             context.set_deadline(deadline);
         }
-        std::string method_name = "/" + m_currentService->full_name() + "/" + m_currentMethod->name();
+        std::string method_name = "/" + std::string(m_currentService->full_name()) + "/" + std::string(m_currentMethod->name());
         
         qDebug() << "Executing gRPC method:" << QString::fromStdString(method_name);
         
