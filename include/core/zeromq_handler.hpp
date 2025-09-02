@@ -155,10 +155,10 @@ private:
     
     static RequestResult createResult(const std::string& body, bool success = true) {
         RequestResult result;
-        result.status_code = success ? 200 : 500;
+        result.statusCode = success ? 200 : 500;
         result.body = body;
         result.headers = {};
-        result.metrics.bytes_received = body.size();
+        result.metrics.bytesReceived = body.size();
         return result;
     }
     

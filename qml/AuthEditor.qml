@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import FlowDriver.UI 1.0
 import "components"
+import "theme"
 
 Rectangle {
     id: root
@@ -12,8 +13,8 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 16
+        anchors.margins: Spacing.md
+        spacing: Spacing.md
 
         // Auth type selection
         SimpleAppComboBox {
@@ -36,9 +37,9 @@ Rectangle {
 
             Item { }
 
-            // Basic Auth
+            // Basic auth
             ColumnLayout {
-                spacing: 16
+                spacing: Spacing.md
 
                 SimpleAppTextField {
                     id: usernameField
@@ -56,15 +57,14 @@ Rectangle {
                     label: "Password"
                     emoji: "🔒"
                     placeholderText: "Enter password"
-                    // Note: SimpleAppTextField doesn't support echoMode directly
                     text: root.model ? root.model.password : ""
                     onTextChanged: if (root.model) root.model.password = text
                 }
             }
 
-            // Bearer Token
+            // Bearer token
             ColumnLayout {
-                spacing: 16
+                spacing: Spacing.md
 
                 SimpleAppTextField {
                     Layout.fillWidth: true
@@ -76,9 +76,9 @@ Rectangle {
                 }
             }
 
-            // API Key
+            // API key
             ColumnLayout {
-                spacing: 16
+                spacing: Spacing.md
 
                 SimpleAppTextField {
                     Layout.fillWidth: true

@@ -38,8 +38,9 @@ public:
     void setMaxConnections(size_t max_connections);
 
 private:
-    class Impl;
-    std::unique_ptr<Impl> pimpl_;
+    boost::asio::io_context m_ioc;
+    std::shared_ptr<boost::asio::ssl::context> m_sslCtx;
+    boost::asio::executor_work_guard<boost::asio::io_context::executor_type> m_workGuard;
 };
 
 } // namespace flowdriver 

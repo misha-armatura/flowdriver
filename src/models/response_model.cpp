@@ -29,7 +29,7 @@ QString ResponseModel::getTime() const {
 }
 
 void ResponseModel::updateResponse(const QVariantMap& response) {
-    m_statusCode = response["status_code"].toInt();
+    m_statusCode = response["statusCode"].toInt();
     m_body = response["body"].toString();
     m_headers = response["headers"].toList();
     m_error = response["error"].toString();

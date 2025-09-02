@@ -1,15 +1,14 @@
 import QtQuick
+import "../theme"
 
 Item {
     id: loadingOverlay
     
-    // Public properties
     property bool isVisible: false
     property string message: "Loading..."
     property bool blocking: true
     property real backgroundOpacity: 0.6
     
-    // Size variants
     enum Size {
         Small,
         Medium,
@@ -22,11 +21,10 @@ Item {
     visible: isVisible
     opacity: isVisible ? 1 : 0
     
-    // NO ROTATION OR TRANSFORM PROPERTIES
-    
+    // Smooth opacity animation
     Behavior on opacity {
         NumberAnimation { 
-            duration: 200
+            duration: Spacing.animationFast
             easing.type: Easing.OutCubic
         }
     }
@@ -34,7 +32,7 @@ Item {
     // Background overlay
     Rectangle {
         anchors.fill: parent
-        color: "#000000"
+        color: Colors.secondaryText
         opacity: backgroundOpacity
         visible: blocking
         
@@ -45,51 +43,51 @@ Item {
         }
     }
     
-    // Modern loading dialog
+    // Loading dialog
     Rectangle {
         id: loadingDialog
         anchors.centerIn: parent
         width: 280
         height: 140
-        radius: 16
-        color: "#FFFFFF"
+        radius: Spacing.radiusMd
+        color: Colors.surface
         
-        // Modern shadow
+        // Shadow
         Rectangle {
             anchors.fill: parent
-            anchors.topMargin: 4
+            anchors.topMargin: Spacing.xs
             anchors.leftMargin: 2
             radius: parent.radius
-            color: "#40000000"
+            color: Colors.cardElevation
             z: -1
         }
         
         Column {
             anchors.centerIn: parent
-            spacing: 20
+            spacing: Spacing.lg
             
-            // Simple green circle - NO ANIMATIONS
+            // Green circle
             Rectangle {
-                width: 40
-                height: 40
-                radius: 20
-                color: "#34C759"
+                width: Spacing.iconXl
+                height: Spacing.iconXl
+                radius: Spacing.iconXl / 2
+                color: Colors.primary
                 anchors.horizontalCenter: parent.horizontalCenter
                 
                 // Inner white circle
                 Rectangle {
-                    width: 20
-                    height: 20
-                    radius: 10
-                    color: "#FFFFFF"
+                    width: Spacing.iconMd
+                    height: Spacing.iconMd
+                    radius: Spacing.iconMd / 2
+                    color: Colors.primaryText
                     anchors.centerIn: parent
                     
                     // Small green dot in center
                     Rectangle {
-                        width: 6
-                        height: 6
-                        radius: 3
-                        color: "#34C759"
+                        width: Spacing.xs * 1.5
+                        height: Spacing.xs * 1.5
+                        radius: Spacing.xs * 0.75
+                        color: Colors.primary
                         anchors.centerIn: parent
                     }
                 }
@@ -101,14 +99,12 @@ Item {
                 font.family: "Inter"
                 font.pixelSize: 14
                 font.weight: Font.Medium
-                color: "#000000"
+                color: Colors.backgroundText
                 anchors.horizontalCenter: parent.horizontalCenter
                 horizontalAlignment: Text.AlignHCenter
                 visible: message !== ""
             }
         }
-        
-        // NO SCALE ANIMATION TO AVOID INTERFERENCE
     }
     
     // Utility functions

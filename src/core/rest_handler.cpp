@@ -12,6 +12,7 @@
 #include <variant>
 #include <chrono>
 #include <QDebug>
+#include <QCoreApplication>
 
 namespace beast = boost::beast;
 namespace http = beast::http;
@@ -26,7 +27,7 @@ using stream_variant_t = std::variant<beast::tcp_stream*, ssl_stream_t*>;
 // Add this helper function before the RestHandler class implementation
 std::tuple<std::string, std::string, std::string> parseUrl(const std::string& url) {
     std::string host;
-    std::string port = "80"; // Default HTTP port
+    std::string port = "80";
     std::string target = "/";
 
     // Remove protocol if present
@@ -66,7 +67,6 @@ namespace {
         unsigned long err = ERR_get_error();
         while (err) {
             char buf[256];
-            // ERR_error_string_long(err, buf);
             qDebug() << "SSL Error:" << buf;
             err = ERR_get_error();
         }
@@ -89,42 +89,27 @@ namespace {
     }
 }
 
-class RestHandler::Impl {
-    friend class RestHandler;
-public:
-    Impl() 
-        : ioc_()
-        , work_guard_(net::make_work_guard(ioc_)) {
-        
-        qDebug() << "Initializing SSL context...";
-        
-        // Create SSL context with system certificates
-        ssl_ctx_ = std::make_shared<ssl::context>(ssl::context::tlsv12_client);
-        ssl_ctx_->set_default_verify_paths();
-        ssl_ctx_->set_verify_mode(ssl::verify_peer);
-        
-        qDebug() << "SSL context initialized";
-    }
+// Constructor implementation moved to public section below
 
-    std::future<RequestResult> executeAsync(const RequestConfig& config) {
+std::future<RequestResult> RestHandler::executeAsync(const RequestConfig& config) {
         return std::async(std::launch::async, [this, config]() {
             try {
                 // Basic validation and timeout setup
                 if (config.timeout.count() > 0) {
-                    // Note: boost::beast sync ops don't take a deadline directly; we'll set TCP timeouts
+                    // Note: boost::beast sync ops dont take a deadline directly; we will set TCP timeouts
                     // using expires_after on the underlying stream before each blocking op.
                 }
                 qDebug() << "Executing request:" << QString::fromStdString(config.url);
 
                 auto [host, port, target] = parseUrl(config.url);
-                bool use_ssl = config.url.substr(0, 8) == "https://";  // Исправил проверку HTTPS
+                bool use_ssl = config.url.substr(0, 8) == "https://";
 
                 qDebug() << "Parsed URL - Host:" << QString::fromStdString(host)
                          << "Port:" << QString::fromStdString(port)
                          << "Target:" << QString::fromStdString(target)
                          << "SSL:" << use_ssl;
 
-                          // Create request
+                // Create request
                 http::request<http::string_body> req{
                     http::string_to_verb(config.method),
                     target,
@@ -132,37 +117,38 @@ public:
                 };
 
                 req.set(http::field::host, host);
-                req.set(http::field::user_agent, "FlowDriver/1.0");
+                auto version = QCoreApplication::applicationVersion().toStdString();
+                req.set(http::field::user_agent, "FlowDriver/" + version);
 
-                          // Add headers
+                // Add headers
                 for (const auto& header : config.headers) {
                     req.set(header.name, header.value);
                 }
 
-                          // Add body if present
+                // Add body if present
                 if (!config.body.empty()) {
                     req.body() = config.body;
                     req.prepare_payload();
                 }
 
-                          // Create stream
-                beast::tcp_stream base_stream(ioc_);
+                // Create stream
+                beast::tcp_stream base_stream(m_ioc);
                 std::unique_ptr<beast::ssl_stream<beast::tcp_stream>> ssl_stream;
 
-                          // Resolve endpoint
+                // Resolve endpoint
                 qDebug() << "Resolving hostname...";
-                auto resolver = net::ip::tcp::resolver(ioc_);
+                auto resolver = net::ip::tcp::resolver(m_ioc);
                 auto const endpoints = resolver.resolve(host, port);
                 qDebug() << "Resolved" << endpoints.size() << "endpoints";
 
-                          // Buffer for response
+                // Buffer for response
                 beast::flat_buffer buffer;
                 http::response<http::string_body> res;
 
                 if (use_ssl) {
                     qDebug() << "Setting up SSL stream...";
                     ssl_stream = std::make_unique<beast::ssl_stream<beast::tcp_stream>>(
-                        std::move(base_stream), *ssl_ctx_);
+                        std::move(base_stream), *m_sslCtx);
 
                     qDebug() << "Setting SNI hostname:" << QString::fromStdString(host);
                     if (!SSL_set_tlsext_host_name(ssl_stream->native_handle(), host.c_str())) {
@@ -170,7 +156,7 @@ public:
                             beast::error_code(
                                 static_cast<int>(::ERR_get_error()),
                                 net::error::get_ssl_category()),
-                            "Failed to set SNI Hostname");
+                                "Failed to set SNI Hostname");
                     }
 
                     qDebug() << "Connecting to endpoint...";
@@ -219,9 +205,9 @@ public:
                     http::read(base_stream, buffer, res);
                 }
 
-                          // Prepare result
+                // Prepare result
                 RequestResult result;
-                result.status_code = res.result_int();
+                result.statusCode = res.result_int();
                 result.body = res.body();
 
                 for (const auto& header : res) {
@@ -246,32 +232,29 @@ public:
         });
     }
 
-    void setSSLContext(std::shared_ptr<ssl::context> ctx) {
-        ssl_ctx_ = ctx;
-    }
-
-private:
-    net::io_context ioc_;
-    std::shared_ptr<ssl::context> ssl_ctx_;
-    net::executor_work_guard<net::io_context::executor_type> work_guard_;
-};
-
 // Implementation of public interface
-RestHandler::RestHandler() : pimpl_(std::make_unique<Impl>()) {}
-RestHandler::~RestHandler() = default;
-
-std::future<RequestResult> RestHandler::executeAsync(const RequestConfig& config) {
-    return pimpl_->executeAsync(config);
+RestHandler::RestHandler() 
+    : m_ioc()
+    , m_workGuard(net::make_work_guard(m_ioc)) {
+    
+    qDebug() << "Initializing SSL context...";
+    
+    // Create SSL context with system certificates
+    m_sslCtx = std::make_shared<ssl::context>(ssl::context::tlsv12_client);
+    m_sslCtx->set_default_verify_paths();
+    m_sslCtx->set_verify_mode(ssl::verify_peer);
+    
+    qDebug() << "SSL context initialized";
 }
+
+RestHandler::~RestHandler() = default;
 
 RequestResult RestHandler::execute(const RequestConfig& config) {
     return executeAsync(config).get();
 }
 
 void RestHandler::setSSLContext(std::shared_ptr<ssl::context> ctx) {
-    if (pimpl_) {
-        pimpl_->setSSLContext(ctx);
-    }
+    m_sslCtx = ctx;
 }
 
 void RestHandler::cancel() {

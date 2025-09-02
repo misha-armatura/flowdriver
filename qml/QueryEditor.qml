@@ -2,23 +2,20 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import FlowDriver.UI 1.0
-import "theme" as ThemePkg
+import "theme"
 
 Rectangle {
     id: root
     color: "transparent"
-    
-    // Get theme from parent or fallback to Theme singleton
-    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
 
     property QueryModel model: null
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: theme.spacing.md
-        spacing: theme.spacing.md
+        anchors.margins: Spacing.md
+        spacing: Spacing.md
 
-        // Add Parameter button at the top
+        // Add parameter button at the top
         ModernButton {
             text: "Add Query Parameter"
             Layout.fillWidth: true
@@ -31,9 +28,9 @@ Rectangle {
         ListView {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            clip: true  // Prevent items from showing outside bounds
+            clip: true
             model: root.model
-            spacing: theme.spacing.sm
+            spacing: Spacing.sm
             ScrollBar.vertical: ScrollBar { }
             
             delegate: QueryParamRow {
@@ -49,8 +46,8 @@ Rectangle {
             Text {
                 anchors.centerIn: parent
                 text: "No query parameters added yet.\nClick 'Add Query Parameter' to get started."
-                color: theme.colors.surfaceVariantText
-                font: theme.typography.bodyMedium
+                color: Colors.surfaceVariantText
+                font.pixelSize: 14
                 horizontalAlignment: Text.AlignHCenter
                 visible: parent.count === 0
             }

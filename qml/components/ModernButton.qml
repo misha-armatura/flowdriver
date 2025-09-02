@@ -1,12 +1,11 @@
 import QtQuick
 import QtQuick.Controls
-import "../theme" as ThemePkg
+import "../theme"
 
 Button {
     id: control
     
-    property string type: "default" // Can be "default", "primary", "error"
-    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
+    property string type: "default" // "default", "primary", "error"
     
     // Button variants
     enum Variant {
@@ -17,10 +16,9 @@ Button {
         Danger
     }
     
-    // Public properties
     property int variant: ModernButton.Variant.Primary
     property string iconName: ""
-    property int iconSize: theme.spacing.iconSm
+    property int iconSize: Spacing.iconSm
     property bool loading: false
     property bool fullWidth: false
     
@@ -38,40 +36,40 @@ Button {
     implicitHeight: Math.max(implicitBackgroundHeight + topInset + bottomInset,
                            implicitContentHeight + topPadding + bottomPadding)
     
-    padding: theme ? theme.spacing.sm : 8
-    spacing: theme ? theme.spacing.xs : 4
+    padding: Spacing.sm
+    spacing: Spacing.xs
     
     background: Rectangle {
         implicitWidth: 100
-        implicitHeight: theme ? theme.spacing.buttonHeight : 40
+        implicitHeight: Spacing.buttonHeight
         color: {
-            if (!control.enabled) return theme ? theme.colors.surfaceVariant : "#f0f0f0"
+            if (!control.enabled) return Colors.surfaceVariant
             switch (control.type) {
-                case "primary": return theme ? theme.colors.buttonPrimary : "#6200EA"
-                case "error": return theme ? theme.colors.error : "#B3261E"
+                case "primary": return Colors.buttonPrimary
+                case "error": return Colors.error
                 default: return "transparent"
             }
         }
         border.color: {
-            if (!control.enabled) return theme ? theme.colors.outlineVariant : "#e0e0e0"
+            if (!control.enabled) return Colors.outlineVariant
             switch (control.type) {
                 case "primary": return "transparent"
                 case "error": return "transparent"
-                default: return theme ? theme.colors.outline : "#79747E"
+                default: return Colors.outline
             }
         }
         border.width: control.type === "default" ? 1 : 0
-        radius: theme ? theme.spacing.radiusMd : 8
+        radius: Spacing.radiusMd
         
         // Hover effect
         Rectangle {
             anchors.fill: parent
-            color: theme ? theme.colors.surfaceText : "#000000"
+            color: Colors.surfaceText
             opacity: control.hovered ? (control.type === "default" ? 0.05 : 0.1) : 0
             radius: parent.radius
             
             Behavior on opacity {
-                NumberAnimation { duration: theme ? theme.spacing.animationFast : 150 }
+                NumberAnimation { duration: Spacing.animationFast }
             }
         }
     }
@@ -79,25 +77,24 @@ Button {
     contentItem: Row {
         spacing: control.spacing
         
-        // Icon if provided
         Image {
             source: control.icon.source
             visible: status === Image.Ready
-            width: visible ? (theme ? theme.spacing.iconSm : 16) : 0
+            width: visible ? Spacing.iconSm : 0
             height: width
             anchors.verticalCenter: parent.verticalCenter
         }
         
-        // Button text
         Text {
             text: control.text
-            font: theme ? theme.typography.labelLarge : Qt.font({ pixelSize: 14 })
+            font.pixelSize: 14
+            font.weight: Font.Medium
             color: {
-                if (!control.enabled) return theme ? theme.colors.surfaceVariantText : "#757575"
+                if (!control.enabled) return Colors.surfaceVariantText
                 switch (control.type) {
-                    case "primary": return theme ? theme.colors.primaryText : "#FFFFFF"
-                    case "error": return theme ? theme.colors.errorText : "#FFFFFF"
-                    default: return theme ? theme.colors.surfaceText : "#1C1B1F"
+                    case "primary": return Colors.primaryText
+                    case "error": return Colors.errorText
+                    default: return Colors.surfaceText
                 }
             }
             horizontalAlignment: Text.AlignHCenter
@@ -109,68 +106,68 @@ Button {
     // Utility functions
     function getSizeHeight() {
         switch(size) {
-            case ModernButton.Size.Small: return theme.spacing.buttonHeightSmall
-            case ModernButton.Size.Large: return theme.spacing.buttonHeightLarge
-            default: return theme.spacing.buttonHeight
+            case ModernButton.Size.Small: return Spacing.buttonHeightSmall
+            case ModernButton.Size.Large: return Spacing.buttonHeightLarge
+            default: return Spacing.buttonHeight
         }
     }
     
     function getSizePadding() {
         switch(size) {
-            case ModernButton.Size.Small: return theme.spacing.sm
-            case ModernButton.Size.Large: return theme.spacing.lg
-            default: return theme.spacing.md
+            case ModernButton.Size.Small: return Spacing.sm
+            case ModernButton.Size.Large: return Spacing.lg
+            default: return Spacing.md
         }
     }
     
     function getTextFont() {
         switch(size) {
-            case ModernButton.Size.Small: return theme.typography.labelMedium
-            case ModernButton.Size.Large: return theme.typography.labelLarge
-            default: return theme.typography.labelLarge
+            case ModernButton.Size.Small: return { pixelSize: 12, weight: Font.Medium }
+            case ModernButton.Size.Large: return { pixelSize: 16, weight: Font.Medium }
+            default: return { pixelSize: 14, weight: Font.Medium }
         }
     }
     
     function getBackgroundColor() {
-        if (!enabled) return theme.colors.surfaceVariant
+        if (!enabled) return Colors.surfaceVariant
         
         switch(variant) {
-            case ModernButton.Variant.Primary: return theme.colors.primary
-            case ModernButton.Variant.Secondary: return theme.colors.surfaceContainer
+            case ModernButton.Variant.Primary: return Colors.primary
+            case ModernButton.Variant.Secondary: return Colors.surfaceContainer
             case ModernButton.Variant.Outline: return "transparent"
             case ModernButton.Variant.Ghost: return "transparent"
-            case ModernButton.Variant.Danger: return theme.colors.error
-            default: return theme.colors.primary
+            case ModernButton.Variant.Danger: return Colors.error
+            default: return Colors.primary
         }
     }
     
     function getBorderColor() {
-        if (!enabled) return theme.colors.outline
+        if (!enabled) return Colors.outline
         
         switch(variant) {
-            case ModernButton.Variant.Outline: return theme.colors.outline
+            case ModernButton.Variant.Outline: return Colors.outline
             default: return "transparent"
         }
     }
     
     function getTextColor() {
-        if (!enabled) return theme.colors.surfaceVariantText
+        if (!enabled) return Colors.surfaceVariantText
         
         switch(variant) {
-            case ModernButton.Variant.Primary: return theme.colors.primaryText
-            case ModernButton.Variant.Secondary: return theme.colors.surfaceText
-            case ModernButton.Variant.Outline: return theme.colors.primary
-            case ModernButton.Variant.Ghost: return theme.colors.primary
-            case ModernButton.Variant.Danger: return theme.colors.errorText
-            default: return theme.colors.primaryText
+            case ModernButton.Variant.Primary: return Colors.primaryText
+            case ModernButton.Variant.Secondary: return Colors.surfaceText
+            case ModernButton.Variant.Outline: return Colors.primary
+            case ModernButton.Variant.Ghost: return Colors.primary
+            case ModernButton.Variant.Danger: return Colors.errorText
+            default: return Colors.primaryText
         }
     }
     
     function getHoverColor() {
         switch(variant) {
-            case ModernButton.Variant.Primary: return theme.colors.primaryText
-            case ModernButton.Variant.Danger: return theme.colors.errorText
-            default: return theme.colors.surfaceText
+            case ModernButton.Variant.Primary: return Colors.primaryText
+            case ModernButton.Variant.Danger: return Colors.errorText
+            default: return Colors.surfaceText
         }
     }
 } 

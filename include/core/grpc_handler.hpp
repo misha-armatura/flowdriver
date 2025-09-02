@@ -90,41 +90,41 @@ private:
     };
 
     // Proto file handling
-    std::unique_ptr<google::protobuf::compiler::DiskSourceTree> m_source_tree;
-    std::unique_ptr<ErrorCollector> m_error_collector;
+    std::unique_ptr<google::protobuf::compiler::DiskSourceTree> m_sourceTree;
+    std::unique_ptr<ErrorCollector> m_errorCollector;
     std::unique_ptr<google::protobuf::compiler::Importer> m_importer;
-    std::unique_ptr<google::protobuf::DynamicMessageFactory> m_message_factory;
+    std::unique_ptr<google::protobuf::DynamicMessageFactory> m_messageFactory;
     
     // Service and method info
-    const google::protobuf::FileDescriptor* m_current_file{nullptr};
-    const google::protobuf::ServiceDescriptor* m_current_service{nullptr};
-    const google::protobuf::MethodDescriptor* m_current_method{nullptr};
+    const google::protobuf::FileDescriptor* m_currentFile{nullptr};
+    const google::protobuf::ServiceDescriptor* m_currentService{nullptr};
+    const google::protobuf::MethodDescriptor* m_currentMethod{nullptr};
     
     // Channel configuration
     std::string m_endpoint{"localhost:50051"};
     bool m_useSsl{false};
     std::shared_ptr<grpc::Channel> m_channel;
-    std::unique_ptr<grpc::GenericStub> m_generic_stub;
+    std::unique_ptr<grpc::GenericStub> m_genericStub;
      // SSL credential material (PEM). Optional.
      std::string m_rootCertPem;
      std::string m_clientCertPem;
      std::string m_clientKeyPem;
     
     // Service method cache
-    std::unordered_map<std::string, std::vector<std::string>> m_service_methods;
+    std::unordered_map<std::string, std::vector<std::string>> m_serviceMethods;
     
     // Auth headers for gRPC metadata
-    std::vector<Header> m_auth_headers;
+    std::vector<Header> m_authHeaders;
     
     // Streaming state
-    std::atomic<bool> m_streaming_active{false};
-    std::unique_ptr<grpc::CompletionQueue> m_streaming_cq;
-    std::unique_ptr<std::thread> m_streaming_thread;
+    std::atomic<bool> m_streamingActive{false};
+    std::unique_ptr<grpc::CompletionQueue> m_streamingCq;
+    std::unique_ptr<std::thread> m_streamingThread;
     
     // Streaming readers/writers (using async approach for GenericStub)
-    std::unique_ptr<grpc::ClientAsyncResponseReader<grpc::ByteBuffer>> m_async_reader;
-    std::unique_ptr<grpc::ClientAsyncWriter<grpc::ByteBuffer>> m_async_writer;
-    std::unique_ptr<grpc::ClientAsyncReaderWriter<grpc::ByteBuffer, grpc::ByteBuffer>> m_async_bidi;
+    std::unique_ptr<grpc::ClientAsyncResponseReader<grpc::ByteBuffer>> m_asyncReader;
+    std::unique_ptr<grpc::ClientAsyncWriter<grpc::ByteBuffer>> m_asyncWriter;
+    std::unique_ptr<grpc::ClientAsyncReaderWriter<grpc::ByteBuffer, grpc::ByteBuffer>> m_asyncBidi;
     
     // Helper methods
     void createChannel();

@@ -3,7 +3,6 @@
 #include <QtQml/QQmlContext>
 #include <QtQml/qqmlregistration.h>
 #include <QtQuickControls2/QQuickStyle>
-#include "models/workspace_model.hpp"
 #include "models/request_manager.hpp"
 #include "models/auth_model.hpp"
 #include "models/headers_model.hpp"
@@ -12,12 +11,11 @@
 #include "models/response_model.hpp"
 
 int main(int argc, char *argv[]) {
-    // Force Qt to use Basic style for full customization
+    // Force qt to use basic style for full customization
     QQuickStyle::setStyle("Basic");
     
     QGuiApplication app(argc, argv);
     
-    // Set application info
     app.setOrganizationName("FlowDriver");
     app.setOrganizationDomain("flowdriver.dev");
     app.setApplicationName("FlowDriver");
@@ -25,16 +23,13 @@ int main(int argc, char *argv[]) {
     app.setApplicationVersion(QString::fromUtf8(FLOWDRIVER_VERSION));
 #endif
     
-    // Create QML engine
     QQmlApplicationEngine engine;
     
-    // Add import paths
     engine.addImportPath("qrc:/");
     engine.addImportPath("qrc:/qml");
     engine.addImportPath("qrc:/qml/theme");
     
-    // Register QML types
-    qmlRegisterType<flowdriver::ui::WorkspaceModel>("FlowDriver.UI", 1, 0, "WorkspaceModel");
+    // Register qml types
     qmlRegisterType<flowdriver::ui::RequestManager>("FlowDriver.UI", 1, 0, "RequestManager");
     qmlRegisterType<flowdriver::ui::AuthModel>("FlowDriver.UI", 1, 0, "AuthModel");
     qmlRegisterType<flowdriver::ui::HeadersModel>("FlowDriver.UI", 1, 0, "HeadersModel");
@@ -43,7 +38,6 @@ int main(int argc, char *argv[]) {
     qmlRegisterType<flowdriver::ui::ResponseModel>("FlowDriver.UI", 1, 0, "ResponseModel");
     
     // Create models
-    flowdriver::ui::WorkspaceModel workspaceModel;
     flowdriver::ui::RequestManager requestManager;
     flowdriver::ui::AuthModel authModel;
     flowdriver::ui::HeadersModel headersModel;
@@ -51,8 +45,7 @@ int main(int argc, char *argv[]) {
     flowdriver::ui::BodyModel bodyModel;
     flowdriver::ui::ResponseModel responseModel;
     
-    // Register models with QML
-    engine.rootContext()->setContextProperty("workspaceModel", &workspaceModel);
+    // Register models with qml
     engine.rootContext()->setContextProperty("requestManager", &requestManager);
     engine.rootContext()->setContextProperty("authModel", &authModel);
     engine.rootContext()->setContextProperty("headersModel", &headersModel);
@@ -60,7 +53,6 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("bodyModel", &bodyModel);
     engine.rootContext()->setContextProperty("responseModel", &responseModel);
     
-    // Load main QML file
     const QUrl url("qrc:/qml/main.qml");
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated,
                      &app, [url](QObject *obj, const QUrl &objUrl) {

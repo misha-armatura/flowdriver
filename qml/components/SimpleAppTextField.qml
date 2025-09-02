@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../theme"
 
 Item {
     id: root
@@ -32,7 +33,7 @@ Item {
         text: emoji + (emoji !== "" ? " " : "") + label + (required ? " *" : "")
         font.pixelSize: 12
         font.weight: Font.Medium
-        color: focused ? "#34C759" : "#8E8E93"
+        color: focused ? Colors.inputBorderFocused : Colors.surfaceVariantText
         visible: label !== ""
         anchors.top: parent.top
         anchors.left: parent.left
@@ -50,10 +51,10 @@ Item {
         anchors.topMargin: label !== "" ? 4 : 0
         width: parent.width
         height: 44
-        radius: 8
-        color: "#FFFFFF"
+        radius: Spacing.radiusMd
+        color: Colors.inputBackground
         border.width: focused ? 2 : 1
-        border.color: focused ? "#34C759" : "#E5E5EA"
+        border.color: focused ? Colors.inputBorderFocused : Colors.inputBorder
         
         // Smooth transitions
         Behavior on border.color {
@@ -86,11 +87,11 @@ Item {
             
             font.pixelSize: 14
             font.family: "Inter"
-            color: "#000000"
-            placeholderTextColor: "#8E8E93"
+            color: Colors.inputText
+            placeholderTextColor: Colors.inputPlaceholder
             selectByMouse: true
-            selectionColor: "#34C759"
-            selectedTextColor: "#FFFFFF"
+            selectionColor: Colors.inputBorderFocused
+            selectedTextColor: Colors.primaryText
             
             background: null // Remove default background
             
@@ -113,14 +114,14 @@ Item {
                 width: 18
                 height: 18
                 radius: 9
-                color: "#F2F2F7"
+                color: Colors.surfaceVariant
                 opacity: clearMouseArea.pressed ? 0.7 : (clearMouseArea.containsMouse ? 1.0 : 0.6)
                 
                 Text {
                     anchors.centerIn: parent
                     text: "✕"
                     font.pixelSize: 10
-                    color: "#8E8E93"
+                    color: Colors.surfaceVariantText
                 }
                 
                 MouseArea {

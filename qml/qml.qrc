@@ -1,26 +1,17 @@
 <RCC>
     <qresource prefix="/qml">
         <file>main.qml</file>
-        <file>WorkspaceDialog.qml</file>
         <file>icons/add.svg</file>
         <file>components/ModernButton.qml</file>
         <file>components/ModernCard.qml</file>
         <file>components/ModernInput.qml</file>
         <file>components/ErrorBanner.qml</file>
         <file>components/LoadingOverlay.qml</file>
-        <file>components/Sidebar.qml</file>
-        <file>components/AppButton.qml</file>
-        <file>components/AppTextField.qml</file>
-        <file>components/AppCard.qml</file>
-        <file>components/AppComboBox.qml</file>
-        <file>components/AppDialog.qml</file>
         <file>components/qmldir</file>
         <file>theme/Colors.qml</file>
         <file>theme/Spacing.qml</file>
         <file>theme/Typography.qml</file>
-        <file>theme/Theme.qml</file>
         <file>theme/qmldir</file>
-        <file>views/GrpcView.qml</file>
         <file>RequestBuilder.qml</file>
         <file>ResponseViewer.qml</file>
         <file>AuthEditor.qml</file>
@@ -29,7 +20,6 @@
         <file>QueryEditor.qml</file>
         <file>HeaderRow.qml</file>
         <file>QueryParamRow.qml</file>
-        <file>HistoryPanel.qml</file>
         <file>ExportDialog.qml</file>
         <file>icons/settings.svg</file>
     </qresource>

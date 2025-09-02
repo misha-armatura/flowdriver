@@ -3,19 +3,16 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import FlowDriver.UI 1.0
 import "components" as Components
-import "theme" as ThemePkg
+import "theme"
 
 Rectangle {
     id: root
     
-    // Get theme from parent or fallback to Theme singleton
-    property var theme: (typeof parent !== 'undefined' && parent && parent.theme) ? parent.theme : ThemePkg.Theme
-    
-    height: theme ? theme.spacing.inputHeight + theme.spacing.sm * 2 : 40
-    radius: theme ? theme.spacing.radiusSm : 4
-    color: theme ? theme.colors.surfaceContainer : "#f5f5f5"
+    height: Spacing.inputHeight + Spacing.sm * 2
+    radius: Spacing.radiusSm
+    color: Colors.surfaceContainer
     border.width: 1
-    border.color: theme ? theme.colors.outlineVariant : "#e0e0e0"
+    border.color: Colors.outlineVariant
     
     property alias name: nameField.text
     property alias value: valueField.text
@@ -26,8 +23,8 @@ Rectangle {
 
     RowLayout {
         anchors.fill: parent
-        anchors.margins: theme.spacing.sm
-        spacing: theme.spacing.sm
+        anchors.margins: Spacing.sm
+        spacing: Spacing.sm
         
         ModernInput {
             id: nameField
@@ -49,7 +46,7 @@ Rectangle {
             text: "✕"
             variant: ModernButton.Variant.Ghost
             size: ModernButton.Size.Small
-            implicitWidth: theme.spacing.buttonHeightSmall
+            implicitWidth: Spacing.buttonHeightSmall
             onClicked: root.headerRemoved(root.rowIndex)
         }
     }

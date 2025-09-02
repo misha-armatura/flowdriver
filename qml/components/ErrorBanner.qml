@@ -1,10 +1,10 @@
 import QtQuick
 import QtQuick.Controls
+import "../theme"
 
 Rectangle {
     id: errorBanner
     
-    // Public properties
     property bool isVisible: false
     property string message: ""
     property string title: "Error"
@@ -12,7 +12,6 @@ Rectangle {
     property bool dismissible: true
     property int autoHideDelay: 0 // 0 = no auto hide
     
-    // Severity levels
     enum Severity {
         Info,
         Warning,
@@ -20,10 +19,9 @@ Rectangle {
         Success
     }
     
-    // Sizing
-    implicitHeight: isVisible ? (contentColumn.implicitHeight + 32) : 0
+    implicitHeight: isVisible ? (contentColumn.implicitHeight + Spacing.xl) : 0
     visible: isVisible
-    radius: 8
+    radius: Spacing.radiusMd
     
     // Background color based on severity
     color: getSeverityColor()
@@ -33,7 +31,7 @@ Rectangle {
     // Smooth height animation
     Behavior on implicitHeight {
         NumberAnimation {
-            duration: 300
+            duration: Spacing.animationMedium
             easing.type: Easing.OutCubic
         }
     }
@@ -43,7 +41,7 @@ Rectangle {
         y: isVisible ? 0 : -errorBanner.height
         Behavior on y {
             NumberAnimation {
-                duration: 300
+                duration: Spacing.animationMedium
                 easing.type: Easing.OutCubic
             }
         }
@@ -64,9 +62,9 @@ Rectangle {
             left: parent.left
             right: dismissible ? closeButton.left : parent.right
             top: parent.top
-            margins: 16
+            margins: Spacing.md
         }
-        spacing: 4
+        spacing: Spacing.xs
         
         // Title
         Text {
@@ -95,15 +93,15 @@ Rectangle {
         anchors {
             right: parent.right
             top: parent.top
-            margins: 8
+            margins: Spacing.sm
         }
-        width: 24
-        height: 24
+        width: Spacing.iconMd
+        height: Spacing.iconMd
         visible: dismissible
         
         background: Rectangle {
             color: "transparent"
-            radius: 4
+            radius: Spacing.radiusSm
             
             Rectangle {
                 anchors.fill: parent
@@ -112,7 +110,7 @@ Rectangle {
                 radius: parent.radius
                 
                 Behavior on opacity {
-                    NumberAnimation { duration: 150 }
+                    NumberAnimation { duration: Spacing.animationFast }
                 }
             }
         }
@@ -132,28 +130,28 @@ Rectangle {
     // Utility functions
     function getSeverityColor() {
         switch(severity) {
-            case ErrorBanner.Severity.Info: return "#E3F2FD"      // Light blue
-            case ErrorBanner.Severity.Warning: return "#FFF3E0"   // Light orange
-            case ErrorBanner.Severity.Success: return "#E8F5E8"   // Light green
-            default: return "#FFEBEE" // Light red for Error
+            case ErrorBanner.Severity.Info: return Colors.infoContainer
+            case ErrorBanner.Severity.Warning: return Colors.warningContainer
+            case ErrorBanner.Severity.Success: return Colors.successContainer
+            default: return Colors.errorContainer
         }
     }
     
     function getSeverityBorderColor() {
         switch(severity) {
-            case ErrorBanner.Severity.Info: return "#2196F3"      // Blue
-            case ErrorBanner.Severity.Warning: return "#FF9800"   // Orange
-            case ErrorBanner.Severity.Success: return "#4CAF50"   // Green
-            default: return "#F44336" // Red for Error
+            case ErrorBanner.Severity.Info: return Colors.info
+            case ErrorBanner.Severity.Warning: return Colors.warning
+            case ErrorBanner.Severity.Success: return Colors.success
+            default: return Colors.error
         }
     }
     
     function getSeverityTextColor() {
         switch(severity) {
-            case ErrorBanner.Severity.Info: return "#0D47A1"      // Dark blue
-            case ErrorBanner.Severity.Warning: return "#E65100"   // Dark orange
-            case ErrorBanner.Severity.Success: return "#1B5E20"   // Dark green
-            default: return "#B71C1C" // Dark red for Error
+            case ErrorBanner.Severity.Info: return Colors.infoContainerText
+            case ErrorBanner.Severity.Warning: return Colors.warningContainerText
+            case ErrorBanner.Severity.Success: return Colors.successContainerText
+            default: return Colors.errorContainerText
         }
     }
     

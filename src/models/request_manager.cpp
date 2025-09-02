@@ -200,7 +200,7 @@ void RequestManager::initializeProtocolHandler() {
                     [this](const std::string& msg) {
                         QVariantMap response;
                         response["body"] = QString::fromStdString(msg);
-                        response["status_code"] = 200;
+                        response["statusCode"] = 200;
                         emit responseReceived(response);
                     });
             m_handler = m_wsHandler.get();
@@ -219,7 +219,7 @@ void RequestManager::initializeProtocolHandler() {
                                 m_currentRole == "ROUTER") {
                                 QVariantMap response;
                                 response["body"] = message;
-                                response["status_code"] = 200;
+                                response["statusCode"] = 200;
                                 emit responseReceived(response);
                             }
                         });
@@ -261,7 +261,7 @@ RequestConfig RequestManager::prepareConfig(const QString& method, const QString
 void RequestManager::handleZMQMessage(const std::string& message) {
     QVariantMap response;
     response["body"] = QString::fromStdString(message);
-    response["status_code"] = 200;
+    response["statusCode"] = 200;
     response["content_type"] = "application/json";
 
     emit responseReceived(response);
@@ -293,7 +293,7 @@ void RequestManager::executeZMQRequest(const QString& method, const QString& end
         if (!result.body.empty() && role == "REQUESTER") {
             QVariantMap response;
             response["body"] = QString::fromStdString(result.body);
-            response["status_code"] = 200;
+            response["statusCode"] = 200;
             emit responseReceived(response);
         }
         
@@ -427,10 +427,10 @@ void RequestManager::executeGrpcRequest(const QString& requestBody) {
         
         RequestResult result = m_grpcHandler->execute(config);
         
-        if (result.status_code != 200) {
+        if (result.statusCode != 200) {
             QString errorMsg = QString::fromStdString(result.error);
             if (errorMsg.isEmpty()) {
-                errorMsg = QString("gRPC request failed with status code: %1").arg(result.status_code);
+                errorMsg = QString("gRPC request failed with status code: %1").arg(result.statusCode);
             }
             emit errorOccurred(errorMsg);
         }
@@ -466,7 +466,7 @@ void RequestManager::checkRequest() {
             RequestResult result = m_currentRequest.get();
 
             qDebug() << "Request result:";
-            qDebug() << "- Status code:" << result.status_code;
+            qDebug() << "- Status code:" << result.statusCode;
             qDebug() << "- Body:" << QString::fromStdString(result.body);
             qDebug() << "- Error:" << QString::fromStdString(result.error);
 
@@ -476,7 +476,7 @@ void RequestManager::checkRequest() {
             m_lastResponse = response;  // Store the last response
             emit responseReceived(response);
 
-            qDebug() << "Request completed with status code:" << result.status_code;
+            qDebug() << "Request completed with status code:" << result.statusCode;
             qDebug() << "Response body:" << QString::fromStdString(result.body);
 
         } catch (const std::exception& e) {
@@ -689,7 +689,7 @@ Q_INVOKABLE void RequestManager::saveResponseToFile(const QString& filePath, con
         out << "<style>body{font-family:sans-serif;margin:20px}pre{background:#f5f5f5;padding:10px;border-radius:5px}</style>\n";
         out << "</head>\n<body>\n";
         out << "<h1>Response</h1>\n";
-        out << "<h2>Status: " << response["status_code"].toInt() << "</h2>\n";
+        out << "<h2>Status: " << response["statusCode"].toInt() << "</h2>\n";
         out << "<h3>Headers:</h3>\n<ul>\n";
         
         for (const QVariant& header : response["headers"].toList()) {

@@ -1,10 +1,10 @@
 import QtQuick
 import QtQuick.Controls
+import "../theme"
 
 Button {
     id: root
     
-    // Public properties
     property string emoji: ""
     property bool loading: false
     
@@ -30,7 +30,7 @@ Button {
     
     // Custom background
     background: Rectangle {
-        radius: 8
+        radius: Spacing.radiusMd
         color: getBackgroundColor()
         border.width: getBorderWidth()
         border.color: getBorderColor()
@@ -51,7 +51,7 @@ Button {
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
-            color: "#000000"
+            color: Colors.secondaryText
             opacity: root.pressed ? 0.1 : 0
             
             Behavior on opacity {
@@ -80,14 +80,14 @@ Button {
         
         Row {
             id: contentRow
-            spacing: emoji !== "" ? 8 : 0
+            spacing: emoji !== "" ? Spacing.sm : 0
             anchors.centerIn: parent
         
             // Loading spinner
             Rectangle {
                 width: visible ? 16 : 0
                 height: 16
-                radius: 8
+                radius: Spacing.radiusMd
                 color: "transparent"
                 border.width: 2
                 border.color: getTextColor()
@@ -135,15 +135,15 @@ Button {
     
     // Utility functions
     function getBackgroundColor() {
-        if (!enabled) return "#F2F2F7"
+        if (!enabled) return Colors.surfaceVariant
         
         switch(variant) {
-            case SimpleAppButton.Variant.Primary: return "#34C759"
-            case SimpleAppButton.Variant.Secondary: return "#F2F2F7"
-            case SimpleAppButton.Variant.Destructive: return "#FF453A"
+            case SimpleAppButton.Variant.Primary: return Colors.primary
+            case SimpleAppButton.Variant.Secondary: return Colors.surfaceVariant
+            case SimpleAppButton.Variant.Destructive: return Colors.error
             case SimpleAppButton.Variant.Plain: return "transparent"
             case SimpleAppButton.Variant.Outline: return "transparent"
-            default: return "#34C759"
+            default: return Colors.primary
         }
     }
     
@@ -152,35 +152,35 @@ Button {
     }
     
     function getBorderColor() {
-        if (!enabled) return "#E5E5EA"
+        if (!enabled) return Colors.outlineVariant
         
         switch(variant) {
-            case SimpleAppButton.Variant.Outline: return "#34C759"
+            case SimpleAppButton.Variant.Outline: return Colors.primary
             default: return "transparent"
         }
     }
     
     function getTextColor() {
-        if (!enabled) return "#8E8E93"
+        if (!enabled) return Colors.surfaceVariantText
         
         switch(variant) {
-            case SimpleAppButton.Variant.Primary: return "#FFFFFF"
-            case SimpleAppButton.Variant.Secondary: return "#000000"
-            case SimpleAppButton.Variant.Destructive: return "#FFFFFF"
-            case SimpleAppButton.Variant.Plain: return "#34C759"
-            case SimpleAppButton.Variant.Outline: return "#34C759"
-            default: return "#FFFFFF"
+            case SimpleAppButton.Variant.Primary: return Colors.primaryText
+            case SimpleAppButton.Variant.Secondary: return Colors.backgroundText
+            case SimpleAppButton.Variant.Destructive: return Colors.errorText
+            case SimpleAppButton.Variant.Plain: return Colors.primary
+            case SimpleAppButton.Variant.Outline: return Colors.primary
+            default: return Colors.primaryText
         }
     }
     
     function getHoverColor() {
         switch(variant) {
-            case SimpleAppButton.Variant.Primary: return "#FFFFFF"
-            case SimpleAppButton.Variant.Secondary: return "#000000"
-            case SimpleAppButton.Variant.Destructive: return "#FFFFFF"
-            case SimpleAppButton.Variant.Plain: return "#34C759"
-            case SimpleAppButton.Variant.Outline: return "#34C759"
-            default: return "#FFFFFF"
+            case SimpleAppButton.Variant.Primary: return Colors.primaryText
+            case SimpleAppButton.Variant.Secondary: return Colors.backgroundText
+            case SimpleAppButton.Variant.Destructive: return Colors.errorText
+            case SimpleAppButton.Variant.Plain: return Colors.primary
+            case SimpleAppButton.Variant.Outline: return Colors.primary
+            default: return Colors.primaryText
         }
     }
 }

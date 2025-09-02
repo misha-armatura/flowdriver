@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import FlowDriver.UI 1.0
 import "components"
+import "theme"
 
 Rectangle {
     id: root
@@ -12,13 +13,13 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 16
+        anchors.margins: Spacing.md
+        spacing: Spacing.md
 
-        // Content type selector - Clean layout using SimpleApp components
+        // Content type selector
         RowLayout {
             Layout.fillWidth: true
-            spacing: 16
+            spacing: Spacing.md
 
             SimpleAppComboBox {
                 id: contentTypeCombo
@@ -56,14 +57,14 @@ Rectangle {
         Rectangle {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            radius: 8
-            color: "#FFFFFF"
+            radius: Spacing.sm
+            color: Colors.inputBackground
             border.width: 1
-            border.color: "#E5E5EA"
+            border.color: Colors.inputBorder
 
             ScrollView {
                 anchors.fill: parent
-                anchors.margins: 8
+                anchors.margins: Spacing.sm
                 clip: true
 
                 TextArea {
@@ -80,9 +81,9 @@ Rectangle {
                     wrapMode: TextArea.Wrap
                     selectByMouse: true
                     background: null
-                    color: "#000000"
+                    color: Colors.inputText
                     placeholderText: "Enter request body content..."
-                    placeholderTextColor: "#8E8E93"
+                    placeholderTextColor: Colors.inputPlaceholder
                 }
             }
         }

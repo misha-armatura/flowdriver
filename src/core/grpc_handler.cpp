@@ -24,17 +24,17 @@ void GrpcHandler::ErrorCollector::RecordError(absl::string_view filename, int li
 
 GrpcHandler::GrpcHandler(QObject* parent) 
     : ProtocolHandler(parent)
-    , m_source_tree(std::make_unique<google::protobuf::compiler::DiskSourceTree>())
-    , m_error_collector(std::make_unique<ErrorCollector>())
-    , m_message_factory(std::make_unique<google::protobuf::DynamicMessageFactory>())
-    , m_streaming_cq(std::make_unique<grpc::CompletionQueue>())
+    , m_sourceTree(std::make_unique<google::protobuf::compiler::DiskSourceTree>())
+    , m_errorCollector(std::make_unique<ErrorCollector>())
+    , m_messageFactory(std::make_unique<google::protobuf::DynamicMessageFactory>())
+    , m_streamingCq(std::make_unique<grpc::CompletionQueue>())
 {
-    m_importer = std::make_unique<google::protobuf::compiler::Importer>(m_source_tree.get(), m_error_collector.get());
+    m_importer = std::make_unique<google::protobuf::compiler::Importer>(m_sourceTree.get(), m_errorCollector.get());
 }
 
 GrpcHandler::~GrpcHandler() {
     // Cancel any active streaming
-    if (m_streaming_active.load()) {
+    if (m_streamingActive.load()) {
         cancelStream();
     }
 }
@@ -46,22 +46,22 @@ void GrpcHandler::loadProtoFile(const std::string& path) {
         auto proto_file = proto_path.filename().string();
         
         // Reset and reconfigure source tree
-        m_source_tree = std::make_unique<google::protobuf::compiler::DiskSourceTree>();
-        m_source_tree->MapPath("", proto_dir);
+        m_sourceTree = std::make_unique<google::protobuf::compiler::DiskSourceTree>();
+        m_sourceTree->MapPath("", proto_dir);
         
-        m_importer = std::make_unique<google::protobuf::compiler::Importer>(m_source_tree.get(), m_error_collector.get());
+        m_importer = std::make_unique<google::protobuf::compiler::Importer>(m_sourceTree.get(), m_errorCollector.get());
         
-        m_current_file = m_importer->Import(proto_file);
-        if (!m_current_file) {
+        m_currentFile = m_importer->Import(proto_file);
+        if (!m_currentFile) {
             throw Error(ErrorCode::INVALID_ARGUMENT, "Failed to import proto file");
         }
 
         qDebug() << "Loaded proto file:" << QString::fromStdString(proto_file);
-        qDebug() << "Package name:" << QString::fromStdString(m_current_file->package());
-        qDebug() << "Number of services:" << m_current_file->service_count();
+        qDebug() << "Package name:" << QString::fromStdString(m_currentFile->package());
+        qDebug() << "Number of services:" << m_currentFile->service_count();
         
-        for (int i = 0; i < m_current_file->service_count(); i++) {
-            auto service = m_current_file->service(i);
+        for (int i = 0; i < m_currentFile->service_count(); i++) {
+            auto service = m_currentFile->service(i);
             qDebug() << "Service" << i << ":"
                      << "name=" << QString::fromStdString(service->name())
                      << "full_name=" << QString::fromStdString(service->full_name());
@@ -73,9 +73,9 @@ void GrpcHandler::loadProtoFile(const std::string& path) {
 
 QStringList GrpcHandler::getAvailableServices() const {
     QStringList services;
-    if (m_current_file) {
-        for (int i = 0; i < m_current_file->service_count(); i++) {
-            services.append(QString::fromStdString(m_current_file->service(i)->full_name()));
+    if (m_currentFile) {
+        for (int i = 0; i < m_currentFile->service_count(); i++) {
+            services.append(QString::fromStdString(m_currentFile->service(i)->full_name()));
         }
     }
     qDebug() << "Available services:" << services;
@@ -84,14 +84,14 @@ QStringList GrpcHandler::getAvailableServices() const {
 
 QStringList GrpcHandler::getServiceMethods(const std::string& service) const {
     QStringList methods;
-    if (!m_current_file) {
+    if (!m_currentFile) {
         return methods;
     }
     
     qDebug() << "Looking for service methods:" << QString::fromStdString(service);
     
     // First try the service name as-is
-    const google::protobuf::ServiceDescriptor* service_desc = m_current_file->FindServiceByName(service);
+    const google::protobuf::ServiceDescriptor* service_desc = m_currentFile->FindServiceByName(service);
     
     if (!service_desc) {
         // If service contains dot, try without package name
@@ -99,14 +99,14 @@ QStringList GrpcHandler::getServiceMethods(const std::string& service) const {
         if (dot_pos != std::string::npos) {
             std::string service_name = service.substr(dot_pos + 1);
             qDebug() << "Trying without package name:" << QString::fromStdString(service_name);
-            service_desc = m_current_file->FindServiceByName(service_name);
+            service_desc = m_currentFile->FindServiceByName(service_name);
         } else {
             // If no dot and no service found, try with package name
-            std::string package = m_current_file->package();
+            std::string package = m_currentFile->package();
             if (!package.empty()) {
                 std::string full_name = package + "." + service;
                 qDebug() << "Trying with package name:" << QString::fromStdString(full_name);
-                service_desc = m_current_file->FindServiceByName(full_name);
+                service_desc = m_currentFile->FindServiceByName(full_name);
             }
         }
     }
@@ -127,44 +127,44 @@ QStringList GrpcHandler::getServiceMethods(const std::string& service) const {
 }
 
 void GrpcHandler::setService(const std::string& service) {
-    if (!m_current_file) {
+    if (!m_currentFile) {
         throw Error(ErrorCode::INVALID_ARGUMENT, "No proto file loaded");
     }
     
     qDebug() << "Looking for service:" << QString::fromStdString(service);
     
     // First try the service name as-is
-    m_current_service = m_current_file->FindServiceByName(service);
+    m_currentService = m_currentFile->FindServiceByName(service);
     
-    if (!m_current_service) {
+    if (!m_currentService) {
         // If service contains dot, try without package name
         size_t dot_pos = service.find('.');
         if (dot_pos != std::string::npos) {
             std::string service_name = service.substr(dot_pos + 1);
-            m_current_service = m_current_file->FindServiceByName(service_name);
+            m_currentService = m_currentFile->FindServiceByName(service_name);
         } else {
             // If no dot and no service found, try with package name
-            std::string package = m_current_file->package();
+            std::string package = m_currentFile->package();
             if (!package.empty()) {
                 std::string full_name = package + "." + service;
-                m_current_service = m_current_file->FindServiceByName(full_name);
+                m_currentService = m_currentFile->FindServiceByName(full_name);
             }
         }
     }
     
-    if (!m_current_service) {
+    if (!m_currentService) {
         throw Error(ErrorCode::INVALID_ARGUMENT, "Service not found: " + service);
     }
     
-    qDebug() << "Found service with" << m_current_service->method_count() << "methods";
+    qDebug() << "Found service with" << m_currentService->method_count() << "methods";
 }
 
 void GrpcHandler::setMethod(const std::string& method) {
-    if (!m_current_service) {
+    if (!m_currentService) {
         throw Error(ErrorCode::INVALID_STATE, "No service selected");
     }
-    m_current_method = m_current_service->FindMethodByName(method);
-    if (!m_current_method) {
+    m_currentMethod = m_currentService->FindMethodByName(method);
+    if (!m_currentMethod) {
         throw Error(ErrorCode::INVALID_CONFIG, "Method not found: " + method);
     }
 }
@@ -209,7 +209,7 @@ void GrpcHandler::createChannel() {
         m_channel = grpc::CreateCustomChannel(m_endpoint, grpc::InsecureChannelCredentials(), args);
     }
     
-    m_generic_stub = std::make_unique<grpc::GenericStub>(m_channel);
+    m_genericStub = std::make_unique<grpc::GenericStub>(m_channel);
 }
 
 RequestResult GrpcHandler::execute(const RequestConfig& config) {
@@ -219,11 +219,11 @@ RequestResult GrpcHandler::execute(const RequestConfig& config) {
         if (config.url.empty()) {
             throw Error(ErrorCode::INVALID_ARGUMENT, "gRPC endpoint is empty");
         }
-        if (!m_current_method) {
+        if (!m_currentMethod) {
             throw Error(ErrorCode::INVALID_ARGUMENT, "No method selected");
         }
         
-        if (!m_channel || !m_generic_stub) {
+        if (!m_channel || !m_genericStub) {
             createChannel();
         }
         
@@ -246,11 +246,11 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
             auto deadline = std::chrono::system_clock::now() + std::chrono::milliseconds(config.timeout.count());
             context.set_deadline(deadline);
         }
-        std::string method_name = "/" + m_current_service->full_name() + "/" + m_current_method->name();
+        std::string method_name = "/" + m_currentService->full_name() + "/" + m_currentMethod->name();
         
         qDebug() << "Executing gRPC method:" << QString::fromStdString(method_name);
         
-        for (const auto& header : m_auth_headers) {
+        for (const auto& header : m_authHeaders) {
             context.AddMetadata(header.name, header.value);
             qDebug() << "Using auth header:" << QString::fromStdString(header.name)
                      << "=" << QString::fromStdString(header.value);
@@ -261,8 +261,8 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
         }
         
         // Create request message
-        auto request = m_message_factory->GetPrototype(m_current_method->input_type())->New();
-        auto response = m_message_factory->GetPrototype(m_current_method->output_type())->New();
+        auto request = m_messageFactory->GetPrototype(m_currentMethod->input_type())->New();
+        auto response = m_messageFactory->GetPrototype(m_currentMethod->output_type())->New();
         
         // Parse request JSON
         std::string json_request = config.body.empty() ? "{}" : config.body; // Use empty object if no body
@@ -287,7 +287,7 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
         // Create completion queue for async operations
         grpc::CompletionQueue cq;
         std::unique_ptr<grpc::ClientAsyncResponseReader<grpc::ByteBuffer>> rpc(
-            m_generic_stub->PrepareUnaryCall(&context, method_name, request_buffer, &cq));
+            m_genericStub->PrepareUnaryCall(&context, method_name, request_buffer, &cq));
 
         rpc->StartCall();
         
@@ -321,10 +321,10 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
             }
             
             result.body = response_json;
-            result.status_code = 200;
+            result.statusCode = 200;
         } else {
             result.error = grpc_status.error_message();
-            result.status_code = static_cast<int>(grpc_status.error_code());
+            result.statusCode = static_cast<int>(grpc_status.error_code());
             if (grpc_status.error_code() == grpc::StatusCode::DEADLINE_EXCEEDED) {
                 throw Error(ErrorCode::TIMEOUT, result.error);
             }
@@ -347,7 +347,7 @@ void GrpcHandler::cancel() {
     qDebug() << "Cancelling gRPC requests";
     
     m_channel.reset();
-    m_generic_stub.reset();
+    m_genericStub.reset();
     
     createChannel();
 }
@@ -355,7 +355,7 @@ void GrpcHandler::cancel() {
 void GrpcHandler::setAuthMetadata(const QVariantList& headers) {
     qDebug() << "Setting gRPC auth metadata with" << headers.size() << "headers";
 
-    m_auth_headers.clear();
+    m_authHeaders.clear();
     
     for (const auto& header : headers) {
         QVariantMap headerMap = header.toMap();
@@ -363,7 +363,7 @@ void GrpcHandler::setAuthMetadata(const QVariantList& headers) {
             std::string name = headerMap["name"].toString().toStdString();
             std::string value = headerMap["value"].toString().toStdString();
             
-            m_auth_headers.push_back({name, value});
+            m_authHeaders.push_back({name, value});
             qDebug() << "Added auth header:" << QString::fromStdString(name)
                      << "=" << QString::fromStdString(value);
         }
@@ -381,7 +381,7 @@ std::string GrpcHandler::serializeRequest(const std::string& json_request) {
         auto json_obj = json::parse(json_request);
         
         std::unique_ptr<google::protobuf::Message> request(
-            m_message_factory->GetPrototype(m_current_method->input_type())->New()
+            m_messageFactory->GetPrototype(m_currentMethod->input_type())->New()
         );
         
         // Convert JSON to protobuf
@@ -438,18 +438,18 @@ GrpcStreamType GrpcHandler::determineStreamType(const google::protobuf::MethodDe
 }
 
 GrpcStreamType GrpcHandler::getMethodStreamType(const std::string& service, const std::string& method) const {
-    if (!m_current_file) {
+    if (!m_currentFile) {
         return GrpcStreamType::UNARY;
     }
     
     // Find service descriptor
-    const google::protobuf::ServiceDescriptor* service_desc = m_current_file->FindServiceByName(service);
+    const google::protobuf::ServiceDescriptor* service_desc = m_currentFile->FindServiceByName(service);
     if (!service_desc) {
         // Try with package name
-        std::string package = m_current_file->package();
+        std::string package = m_currentFile->package();
         if (!package.empty()) {
             std::string full_name = package + "." + service;
-            service_desc = m_current_file->FindServiceByName(full_name);
+            service_desc = m_currentFile->FindServiceByName(full_name);
         }
     }
     
@@ -483,52 +483,52 @@ QString GrpcHandler::getMethodStreamTypeString(const std::string& service, const
 }
 
 void GrpcHandler::startServerStreaming(const RequestConfig& config) {
-    if (!m_current_method || !m_generic_stub) {
+    if (!m_currentMethod || !m_genericStub) {
         emit streamError("No method or stub configured");
         return;
     }
     
-    if (m_streaming_active.load()) {
+    if (m_streamingActive.load()) {
         emit streamError("Streaming already active");
         return;
     }
     
-    m_streaming_active = true;
-    m_streaming_thread = std::make_unique<std::thread>([this, config]() {
+    m_streamingActive = true;
+    m_streamingThread = std::make_unique<std::thread>([this, config]() {
         handleServerStreaming(config);
     });
 }
 
 void GrpcHandler::startClientStreaming(const RequestConfig& config) {
-    if (!m_current_method || !m_generic_stub) {
+    if (!m_currentMethod || !m_genericStub) {
         emit streamError("No method or stub configured");
         return;
     }
     
-    if (m_streaming_active.load()) {
+    if (m_streamingActive.load()) {
         emit streamError("Streaming already active");
         return;
     }
     
-    m_streaming_active = true;
-    m_streaming_thread = std::make_unique<std::thread>([this, config]() {
+    m_streamingActive = true;
+    m_streamingThread = std::make_unique<std::thread>([this, config]() {
         handleClientStreaming(config);
     });
 }
 
 void GrpcHandler::startBidirectionalStreaming(const RequestConfig& config) {
-    if (!m_current_method || !m_generic_stub) {
+    if (!m_currentMethod || !m_genericStub) {
         emit streamError("No method or stub configured");
         return;
     }
     
-    if (m_streaming_active.load()) {
+    if (m_streamingActive.load()) {
         emit streamError("Streaming already active");
         return;
     }
     
-    m_streaming_active = true;
-    m_streaming_thread = std::make_unique<std::thread>([this, config]() {
+    m_streamingActive = true;
+    m_streamingThread = std::make_unique<std::thread>([this, config]() {
         handleBidirectionalStreaming(config);
     });
 }
@@ -544,15 +544,15 @@ void GrpcHandler::finishClientStream() {
 }
 
 void GrpcHandler::cancelStream() {
-    m_streaming_active = false;
+    m_streamingActive = false;
     
-    if (m_streaming_thread && m_streaming_thread->joinable()) {
-        m_streaming_thread->join();
+    if (m_streamingThread && m_streamingThread->joinable()) {
+        m_streamingThread->join();
     }
     
-    m_async_reader.reset();
-    m_async_writer.reset();
-    m_async_bidi.reset();
+    m_asyncReader.reset();
+    m_asyncWriter.reset();
+    m_asyncBidi.reset();
     
     emit streamFinished();
 }
@@ -562,21 +562,21 @@ void GrpcHandler::handleServerStreaming(const RequestConfig& config) {
     // Note: GenericStub doesn't directly support streaming, this requires
     // a more complex implementation with typed stubs or custom protobuf handling
     emit streamError("Server streaming not yet implemented for GenericStub");
-    m_streaming_active = false;
+    m_streamingActive = false;
     emit streamFinished();
 }
 
 void GrpcHandler::handleClientStreaming(const RequestConfig& config) {
     // TODO: Implement client streaming with GenericStub
     emit streamError("Client streaming not yet implemented for GenericStub");
-    m_streaming_active = false;
+    m_streamingActive = false;
     emit streamFinished();
 }
 
 void GrpcHandler::handleBidirectionalStreaming(const RequestConfig& config) {
     // TODO: Implement bidirectional streaming with GenericStub
     emit streamError("Bidirectional streaming not yet implemented for GenericStub");
-    m_streaming_active = false;
+    m_streamingActive = false;
     emit streamFinished();
 }
 

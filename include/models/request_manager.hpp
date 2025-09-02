@@ -165,7 +165,7 @@ private:
     // Helper to convert RequestResult to QVariantMap
     static QVariantMap convertResultToVariantMap(const RequestResult& result) {
         QVariantMap response;
-        response["status_code"] = result.status_code;
+        response["statusCode"] = result.statusCode;
         response["body"] = QString::fromStdString(result.body);
         response["error"] = QString::fromStdString(result.error);
         

@@ -9,10 +9,8 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-# Add include directory to include path for all targets
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
 
-# Dependencies
 find_package(Qt6 REQUIRED COMPONENTS Quick Core Network WebSockets Gui Qml QuickControls2)
 find_package(gRPC CONFIG REQUIRED)
 find_package(absl REQUIRED COMPONENTS
@@ -74,7 +72,6 @@ target_include_directories(flowdriver_proto
     ${PROTO_SRC_DIR}
 )
 
-# Add the cmake modules directory to the search path
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 
 find_package(ZeroMQ QUIET)
@@ -88,10 +85,9 @@ endif()
 find_path(CPPZMQ_INCLUDE_DIR NAMES zmq.hpp
     HINTS /opt/homebrew/include /usr/local/include /usr/include)
 if(NOT CPPZMQ_INCLUDE_DIR)
-    message(WARNING "cppzmq header 'zmq.hpp' not found. Install via Homebrew: brew install cppzmq")
+    message(WARNING "cppzmq header 'zmq.hpp' not found")
 endif()
 
-# On macOS/Homebrew, help the linker find libzmq if no imported target is available
 if(APPLE AND NOT TARGET libzmq AND NOT TARGET ZeroMQ::ZeroMQ)
     link_directories(/opt/homebrew/opt/zeromq/lib)
 endif()
@@ -102,7 +98,6 @@ add_library(flowdriver_core STATIC
     include/core/rest_handler.hpp
     include/core/websocket_handler.hpp
     include/core/zeromq_handler.hpp
-    #include/core/zeromq_handler_impl.hpp
     include/core/grpc_handler.hpp
     include/core/types.hpp
     include/core/auth_manager.hpp
@@ -110,7 +105,6 @@ add_library(flowdriver_core STATIC
     src/core/protocol_handler.cpp
     src/core/websocket_handler.cpp
     src/core/zeromq_handler.cpp
-    #src/core/zeromq_handler_impl.cpp
     src/core/grpc_handler.cpp
     src/core/auth_manager.cpp
 )
@@ -163,14 +157,14 @@ add_library(flowdriver_models STATIC
     include/models/query_model.hpp
     include/models/response_model.hpp
     include/models/auth_model.hpp
-    include/models/workspace_model.hpp
+
     src/models/request_manager.cpp
     src/models/body_model.cpp
     src/models/headers_model.cpp
     src/models/query_model.cpp
     src/models/response_model.cpp
     src/models/auth_model.cpp
-    src/models/workspace_model.cpp
+
 )
 
 target_include_directories(flowdriver_models
@@ -245,7 +239,6 @@ qt_add_qml_module(flowdriver
         qml/AuthEditor.qml
         qml/ExportDialog.qml
 
-        qml/components/Sidebar.qml
         qml/components/ModernButton.qml
         qml/components/ModernCard.qml
         qml/components/ModernInput.qml
@@ -259,28 +252,17 @@ qt_add_qml_module(flowdriver
         qml/theme/Colors.qml
         qml/theme/Spacing.qml
         qml/theme/Typography.qml
-        qml/theme/Theme.qml
+
         qml/theme/qmldir
     RESOURCES
         qml/icons/settings.svg
         qml/icons/add.svg
-        qtquickcontrols2.conf
     IMPORT_PATH
         ${CMAKE_CURRENT_SOURCE_DIR}/qml
         ${CMAKE_CURRENT_SOURCE_DIR}/qml/theme
 )
 
-# Add workspace model source files
-target_sources(flowdriver PRIVATE
-
-)
-
-# Add workspace model headers
-target_include_directories(flowdriver PRIVATE
-    ${CMAKE_CURRENT_SOURCE_DIR}/include
-)
-
-# Link against nlohmann_json
+# Link nlohmann_json
 target_link_libraries(flowdriver PRIVATE
     nlohmann_json::nlohmann_json
 )

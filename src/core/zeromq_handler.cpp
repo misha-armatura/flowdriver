@@ -25,7 +25,6 @@ QString roleToString(ZeroMQHandler::Role role) {
     }
 }
 
-// Constructor / Destructor
 ZeroMQHandler::ZeroMQHandler(QObject* parent) 
     : ProtocolHandler(parent)
     , m_context(1)
@@ -175,7 +174,7 @@ void ZeroMQHandler::setupDEALERROUTER() {
         std::random_device rd;
         std::mt19937 gen(rd());
         m_dealerId = "DEALER-" + std::to_string(gen());
-        m_identity = m_dealerId; // Set identity for both variables
+        m_identity = m_dealerId;
         
         // Set socket options
         m_socket->set(zmq::sockopt::routing_id, m_dealerId);
@@ -207,8 +206,6 @@ void ZeroMQHandler::setupDEALERROUTER() {
         }
         
         // Set a default identity for ROUTER
-        std::random_device rd;
-        std::mt19937 gen(rd());
         m_identity = "Client";
         
         qDebug() << "ROUTER socket created, binding to:" << QString::fromStdString(bindEndpoint);
@@ -261,8 +258,8 @@ void ZeroMQHandler::setCommonSocketOptions() {
     m_socket->set(zmq::sockopt::immediate, 1);
     m_socket->set(zmq::sockopt::rcvhwm, 1000);
     m_socket->set(zmq::sockopt::sndhwm, 1000);
-    m_socket->set(zmq::sockopt::linger, 0);     // Don't wait on close
-    m_socket->set(zmq::sockopt::reconnect_ivl, 100);  // Fast reconnect
+    m_socket->set(zmq::sockopt::linger, 0);
+    m_socket->set(zmq::sockopt::reconnect_ivl, 100);
     
     qDebug() << "Common socket options set with timeout:" << m_timeout << "ms";
 }
@@ -340,7 +337,7 @@ RequestResult ZeroMQHandler::execute(const RequestConfig& config) {
         if (m_role == Role::ROUTER) {
             // For ROUTER, we need to send identity frame first
             if (m_identity.empty()) {
-                m_identity = "Game"; // Default identity if none is set
+                m_identity = "Nobody"; // Default identity if none is set
             }
             
             zmq::message_t identity(m_identity.data(), m_identity.size());
@@ -457,7 +454,6 @@ void ZeroMQHandler::handleREQREPMessage() {
             std::string msg_str(static_cast<char*>(message.data()), message.size());
             emit messageReceived(QString::fromStdString(msg_str));
             
-            // Send reply
             std::string reply = "Reply to: " + msg_str;
             zmq::message_t reply_msg(reply.data(), reply.size());
             if (m_socket->send(reply_msg, zmq::send_flags::none)) {

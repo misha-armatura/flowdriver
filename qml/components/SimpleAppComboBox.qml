@@ -1,10 +1,10 @@
 import QtQuick
 import QtQuick.Controls
+import "../theme"
 
 Item {
     id: root
     
-    // Public properties
     property alias model: comboBox.model
     property alias currentIndex: comboBox.currentIndex
     property alias currentText: comboBox.currentText
@@ -25,7 +25,7 @@ Item {
         text: emoji + (emoji !== "" ? " " : "") + label + (required ? " *" : "")
         font.pixelSize: 12
         font.weight: Font.Medium
-        color: "#8E8E93"
+        color: Colors.surfaceVariantText
         visible: label !== ""
         anchors.top: parent.top
         anchors.left: parent.left
@@ -46,16 +46,16 @@ Item {
         
         // Custom styling
         background: Rectangle {
-            radius: 8
-            color: "#FFFFFF"
+            radius: Spacing.radiusMd
+            color: Colors.inputBackground
             border.width: comboBox.activeFocus ? 2 : 1
-            border.color: comboBox.activeFocus ? "#34C759" : "#E5E5EA"
+            border.color: comboBox.activeFocus ? Colors.inputBorderFocused : Colors.inputBorder
             
             // Hover effect
             Rectangle {
                 anchors.fill: parent
                 radius: parent.radius
-                color: "#000000"
+                color: Colors.backgroundText
                 opacity: comboBox.hovered ? 0.04 : 0
                 
                 Behavior on opacity {
@@ -74,7 +74,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: comboBox.displayText
                 font.pixelSize: 14
-                color: "#000000"
+                color: Colors.backgroundText
                 elide: Text.ElideRight
             }
             
@@ -86,7 +86,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 text: comboBox.popup.visible ? "▲" : "▼"
                 font.pixelSize: 12
-                color: "#8E8E93"
+                color: Colors.surfaceVariantText
                 
                 transform: Rotation {
                     origin.x: dropdownIcon.width / 2
@@ -103,17 +103,17 @@ Item {
         // Custom popup
         popup: Popup {
             y: comboBox.height + 4
-            width: Math.max(comboBox.width, 200)  // Ensure minimum width for content
+            width: Math.max(comboBox.width, 200)
             height: Math.min(contentItem.implicitHeight + topPadding + bottomPadding, 300)
             
             topPadding: 4
             bottomPadding: 4
             
             background: Rectangle {
-                color: "#FFFFFF"
-                radius: 8
+                color: Colors.inputBackground
+                radius: Spacing.radiusMd
                 border.width: 1
-                border.color: "#E5E5EA"
+                border.color: Colors.inputBorder
                 
                 // Simple shadow
                 Rectangle {
@@ -121,7 +121,7 @@ Item {
                     anchors.topMargin: 2
                     anchors.leftMargin: 1
                     radius: parent.radius
-                    color: "#20000000"
+                    color: Colors.cardElevation
                     z: -1
                 }
             }
@@ -134,13 +134,13 @@ Item {
                 
                 delegate: ItemDelegate {
                     width: ListView.view.width
-                    height: 44  // Match button height
+                    height: 44
                     
                     required property var model
                     required property int index
                     
                     background: Rectangle {
-                        color: parent.hovered ? "#F2F2F7" : "transparent"
+                        color: parent.hovered ? Colors.surfaceVariant : "transparent"
                         radius: 4
                         
                         Rectangle {
@@ -150,7 +150,7 @@ Item {
                             width: 3
                             height: parent.height * 0.6
                             radius: 2
-                            color: "#34C759"
+                            color: Colors.primary
                             visible: index === comboBox.currentIndex
                         }
                     }
@@ -160,10 +160,9 @@ Item {
                         rightPadding: 16
                         text: model[comboBox.textRole] || model.toString()
                         font.pixelSize: 14
-                        color: "#000000"
+                        color: Colors.backgroundText
                         anchors.verticalCenter: parent.verticalCenter
                         wrapMode: Text.NoWrap
-                        // Remove elide to show full text
                     }
                     
                     onClicked: {
