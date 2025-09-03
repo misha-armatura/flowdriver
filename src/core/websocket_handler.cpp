@@ -98,7 +98,7 @@ void WebSocketHandler::connect(const RequestConfig& config) {
                 // WebSocket handshake
                 ws->set_option(websocket::stream_base::decorator(
                     [&config](websocket::request_type& req) {
-                        auto version = QCoreApplication::applicationVersion().toStdString();
+                        auto version = std::string(QCoreApplication::applicationVersion().toUtf8().constData());
                         req.set(beast::http::field::user_agent, "FlowDriver/" + version + " WebSocket Client");
                         
                         // Add all headers from config
@@ -122,7 +122,7 @@ void WebSocketHandler::connect(const RequestConfig& config) {
                 std::cout << "Attempting WebSocket handshake to: " << host << target << std::endl;
                 ws->set_option(websocket::stream_base::decorator(
                     [&config](websocket::request_type& req) {
-                        auto version = QCoreApplication::applicationVersion().toStdString();
+                        auto version = std::string(QCoreApplication::applicationVersion().toUtf8().constData());
                         req.set(beast::http::field::user_agent, "FlowDriver/" + version + " WebSocket Client");
                         
                         // Add headers from config (if any)

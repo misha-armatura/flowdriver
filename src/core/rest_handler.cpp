@@ -11,7 +11,7 @@
 #include <boost/asio/strand.hpp>
 #include <variant>
 #include <chrono>
-#include <QDebug>
+#include <iostream>
 #include <QCoreApplication>
 
 namespace beast = boost::beast;
@@ -67,7 +67,7 @@ namespace {
         unsigned long err = ERR_get_error();
         while (err) {
             char buf[256];
-            qDebug() << "SSL Error:" << buf;
+            std::cout << "SSL Error: " << buf << std::endl;
             err = ERR_get_error();
         }
     }
@@ -75,16 +75,16 @@ namespace {
     void dump_cert_info(SSL* ssl) {
         X509* cert = SSL_get_peer_certificate(ssl);
         if (cert) {
-            qDebug() << "Server certificate:";
+            std::cout << "Server certificate:" << std::endl;
             char* subject = X509_NAME_oneline(X509_get_subject_name(cert), nullptr, 0);
             char* issuer = X509_NAME_oneline(X509_get_issuer_name(cert), nullptr, 0);
-            qDebug() << "  Subject:" << subject;
-            qDebug() << "  Issuer:" << issuer;
+            std::cout << "  Subject: " << subject << std::endl;
+            std::cout << "  Issuer: " << issuer << std::endl;
             OPENSSL_free(subject);
             OPENSSL_free(issuer);
             X509_free(cert);
         } else {
-            qDebug() << "No certificate provided by peer";
+            std::cout << "No certificate provided by peer" << std::endl;
         }
     }
 }
@@ -99,15 +99,12 @@ std::future<RequestResult> RestHandler::executeAsync(const RequestConfig& config
                     // Note: boost::beast sync ops dont take a deadline directly; we will set TCP timeouts
                     // using expires_after on the underlying stream before each blocking op.
                 }
-                qDebug() << "Executing request:" << QString::fromStdString(config.url);
+                std::cout << "Executing request: " << config.url << std::endl;
 
                 auto [host, port, target] = parseUrl(config.url);
                 bool use_ssl = config.url.substr(0, 8) == "https://";
 
-                qDebug() << "Parsed URL - Host:" << QString::fromStdString(host)
-                         << "Port:" << QString::fromStdString(port)
-                         << "Target:" << QString::fromStdString(target)
-                         << "SSL:" << use_ssl;
+                std::cout << "Parsed URL - Host: " << host << " Port: " << port << " Target: " << target << " SSL: " << use_ssl << std::endl;
 
                 // Create request
                 http::request<http::string_body> req{
@@ -117,7 +114,7 @@ std::future<RequestResult> RestHandler::executeAsync(const RequestConfig& config
                 };
 
                 req.set(http::field::host, host);
-                auto version = QCoreApplication::applicationVersion().toStdString();
+                auto version = std::string(QCoreApplication::applicationVersion().toUtf8().constData());
                 req.set(http::field::user_agent, "FlowDriver/" + version);
 
                 // Add headers
@@ -136,21 +133,21 @@ std::future<RequestResult> RestHandler::executeAsync(const RequestConfig& config
                 std::unique_ptr<beast::ssl_stream<beast::tcp_stream>> ssl_stream;
 
                 // Resolve endpoint
-                qDebug() << "Resolving hostname...";
+                std::cout << "Resolving hostname..." << std::endl;
                 auto resolver = net::ip::tcp::resolver(m_ioc);
                 auto const endpoints = resolver.resolve(host, port);
-                qDebug() << "Resolved" << endpoints.size() << "endpoints";
+                std::cout << "Resolved " << endpoints.size() << " endpoints" << std::endl;
 
                 // Buffer for response
                 beast::flat_buffer buffer;
                 http::response<http::string_body> res;
 
                 if (use_ssl) {
-                    qDebug() << "Setting up SSL stream...";
+                    std::cout << "Setting up SSL stream..." << std::endl;
                     ssl_stream = std::make_unique<beast::ssl_stream<beast::tcp_stream>>(
                         std::move(base_stream), *m_sslCtx);
 
-                    qDebug() << "Setting SNI hostname:" << QString::fromStdString(host);
+                    std::cout << "Setting SNI hostname: " << host << std::endl;
                     if (!SSL_set_tlsext_host_name(ssl_stream->native_handle(), host.c_str())) {
                         throw beast::system_error(
                             beast::error_code(
@@ -159,27 +156,27 @@ std::future<RequestResult> RestHandler::executeAsync(const RequestConfig& config
                                 "Failed to set SNI Hostname");
                     }
 
-                    qDebug() << "Connecting to endpoint...";
+                    std::cout << "Connecting to endpoint..." << std::endl;
                     auto& lowest = beast::get_lowest_layer(*ssl_stream);
                     if (config.timeout.count() > 0) lowest.expires_after(config.timeout);
                     lowest.connect(endpoints);
 
-                    qDebug() << "Starting SSL handshake...";
+                    std::cout << "Starting SSL handshake..." << std::endl;
                     ssl_stream->handshake(ssl::stream_base::client);
-                    qDebug() << "SSL handshake completed successfully";
+                    std::cout << "SSL handshake completed successfully" << std::endl;
 
                     // Dump certificate info
                     dump_cert_info(ssl_stream->native_handle());
 
-                    qDebug() << "Writing request...";
+                    std::cout << "Writing request..." << std::endl;
                     if (config.timeout.count() > 0) beast::get_lowest_layer(*ssl_stream).expires_after(config.timeout);
                     http::write(*ssl_stream, req);
 
-                    qDebug() << "Reading response...";
+                    std::cout << "Reading response..." << std::endl;
                     if (config.timeout.count() > 0) beast::get_lowest_layer(*ssl_stream).expires_after(config.timeout);
                     http::read(*ssl_stream, buffer, res);
 
-                    qDebug() << "Starting SSL shutdown...";
+                    std::cout << "Starting SSL shutdown..." << std::endl;
                     beast::error_code ec;
                     ssl_stream->shutdown(ec);
 
@@ -187,20 +184,20 @@ std::future<RequestResult> RestHandler::executeAsync(const RequestConfig& config
                          ec != beast::errc::not_connected &&
                          ec != net::error::eof &&
                          ec.category() != net::ssl::error::get_stream_category()) {
-                        qDebug() << "SSL shutdown unexpected error:" << ec.message().c_str();
+                        std::cout << "SSL shutdown unexpected error: " << ec.message() << std::endl;
                     } else {
-                        qDebug() << "SSL connection closed cleanly";
+                        std::cout << "SSL connection closed cleanly" << std::endl;
                     }
                 } else {
-                    qDebug() << "Connecting non-SSL stream...";
+                    std::cout << "Connecting non-SSL stream..." << std::endl;
                     if (config.timeout.count() > 0) base_stream.expires_after(config.timeout);
                     base_stream.connect(endpoints);
 
-                    qDebug() << "Writing request...";
+                    std::cout << "Writing request..." << std::endl;
                     if (config.timeout.count() > 0) base_stream.expires_after(config.timeout);
                     http::write(base_stream, req);
 
-                    qDebug() << "Reading response...";
+                    std::cout << "Reading response..." << std::endl;
                     if (config.timeout.count() > 0) base_stream.expires_after(config.timeout);
                     http::read(base_stream, buffer, res);
                 }
@@ -220,13 +217,13 @@ std::future<RequestResult> RestHandler::executeAsync(const RequestConfig& config
                 return result;
 
             } catch (const beast::system_error& e) {
-                qDebug() << "Beast error:" << e.what();
+                std::cout << "Beast error: " << e.what() << std::endl;
                 if (e.code() == net::error::timed_out) {
                     throw Error(ErrorCode::TIMEOUT, e.what());
                 }
                 throw Error(ErrorCode::NETWORK_ERROR, e.what());
             } catch (const std::exception& e) {
-                qDebug() << "General error:" << e.what();
+                std::cout << "General error: " << e.what() << std::endl;
                 throw Error(ErrorCode::UNKNOWN, e.what());
             }
         });
@@ -237,14 +234,14 @@ RestHandler::RestHandler()
     : m_ioc()
     , m_workGuard(net::make_work_guard(m_ioc)) {
     
-    qDebug() << "Initializing SSL context...";
+    std::cout << "Initializing SSL context..." << std::endl;
     
     // Create SSL context with system certificates
     m_sslCtx = std::make_shared<ssl::context>(ssl::context::tlsv12_client);
     m_sslCtx->set_default_verify_paths();
     m_sslCtx->set_verify_mode(ssl::verify_peer);
     
-    qDebug() << "SSL context initialized";
+    std::cout << "SSL context initialized" << std::endl;
 }
 
 RestHandler::~RestHandler() = default;

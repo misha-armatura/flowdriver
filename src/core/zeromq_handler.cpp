@@ -4,7 +4,7 @@
 #include <future>
 #include <chrono>
 #include <random>
-#include <QDebug>
+#include <iostream>
 #include <QObject>
 #include <nlohmann/json.hpp>
 
@@ -54,30 +54,30 @@ void ZeroMQHandler::close() {
                 m_role == Role::ROUTER) {
                 try {
                     m_socket->unbind(m_endpoint);
-                    qDebug() << "Successfully unbound from" << QString::fromStdString(m_endpoint);
+                    std::cout << "Successfully unbound from " << m_endpoint << std::endl;
                 } catch (const zmq::error_t& e) {
-                    qDebug() << "Unbind error (expected):" << e.what();
+                    std::cout << "Unbind error (expected): " << e.what() << std::endl;
                 }
             } else {
                 try {
                     m_socket->disconnect(m_endpoint);
-                    qDebug() << "Successfully disconnected from" << QString::fromStdString(m_endpoint);
+                    std::cout << "Successfully disconnected from " << m_endpoint << std::endl;
                 } catch (const zmq::error_t& e) {
-                    qDebug() << "Disconnect error (expected):" << e.what();
+                    std::cout << "Disconnect error (expected): " << e.what() << std::endl;
                 }
             }
             
             m_socket->close();
-            qDebug() << "Socket closed";
+            std::cout << "Socket closed" << std::endl;
         } catch (const std::exception& e) {
-            qDebug() << "Error closing socket:" << e.what();
+            std::cout << "Error closing socket: " << e.what() << std::endl;
         }
         m_socket.reset();
     }
     
     // Wait longer for the OS to release the port
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    qDebug() << "ZMQ handler closed completely";
+    std::cout << "ZMQ handler closed completely" << std::endl;
 }
 
 void ZeroMQHandler::configureSocket(Pattern pattern, Role role) {
@@ -85,10 +85,10 @@ void ZeroMQHandler::configureSocket(Pattern pattern, Role role) {
         case Pattern::PUSH_PULL:
             if (role == Role::PUSHER) {
                 m_socket = std::make_unique<zmq::socket_t>(m_context, zmq::socket_type::push);
-                qDebug() << "Created PUSH socket";
+                std::cout << "Created PUSH socket" << std::endl;
             } else if (role == Role::PULLER) {
                 m_socket = std::make_unique<zmq::socket_t>(m_context, zmq::socket_type::pull);
-                qDebug() << "Created PULL socket";
+                std::cout << "Created PULL socket" << std::endl;
             }
             break;
         case Pattern::REQ_REP:
@@ -104,9 +104,9 @@ void ZeroMQHandler::configureSocket(Pattern pattern, Role role) {
 }
 
 void ZeroMQHandler::configure(Pattern pattern, Role role, std::string_view endpoint) {
-    qDebug() << "ZMQ Configure - Pattern:" << static_cast<int>(pattern) 
-             << "Role:" << static_cast<int>(role) 
-             << "Endpoint:" << QString::fromStdString(std::string(endpoint));
+    std::cout << "ZMQ Configure - Pattern: " << static_cast<int>(pattern) 
+              << " Role: " << static_cast<int>(role) 
+              << " Endpoint: " << std::string(endpoint) << std::endl;
 
     close();
     
@@ -134,21 +134,21 @@ void ZeroMQHandler::configure(Pattern pattern, Role role, std::string_view endpo
                 }
             }
             
-            qDebug() << "Binding" << roleToString(m_role) << "socket to:" << QString::fromStdString(bindEndpoint);
+            std::cout << "Binding " << roleToString(m_role).toStdString() << " socket to: " << bindEndpoint << std::endl;
             try {
                 m_socket->bind(bindEndpoint);
-                qDebug() << "Bind successful";
+                std::cout << "Bind successful" << std::endl;
             } catch (const zmq::error_t& e) {
-                qDebug() << "Bind error:" << e.what();
+                std::cout << "Bind error: " << e.what() << std::endl;
                 throw Error(ErrorCode::ZMQ_ERROR, std::string("Failed to bind: ") + e.what());
             }
         } else {
-            qDebug() << "Connecting" << roleToString(m_role) << "socket to:" << QString::fromStdString(m_endpoint);
+            std::cout << "Connecting " << roleToString(m_role).toStdString() << " socket to: " << m_endpoint << std::endl;
             try {
                 m_socket->connect(m_endpoint);
-                qDebug() << "Connect successful";
+                std::cout << "Connect successful" << std::endl;
             } catch (const zmq::error_t& e) {
-                qDebug() << "Connect error:" << e.what();
+                std::cout << "Connect error: " << e.what() << std::endl;
                 throw Error(ErrorCode::ZMQ_ERROR, std::string("Failed to connect: ") + e.what());
             }
         }
@@ -157,10 +157,10 @@ void ZeroMQHandler::configure(Pattern pattern, Role role, std::string_view endpo
         startPolling();
         
         setConnectionStatus(ConnectionStatus::CONNECTED);
-        qDebug() << "ZMQ Socket configured and connected successfully";
+        std::cout << "ZMQ Socket configured and connected successfully" << std::endl;
         
     } catch (const zmq::error_t& e) {
-        qDebug() << "ZMQ error during configure:" << e.what();
+        std::cout << "ZMQ error during configure: " << e.what() << std::endl;
         setConnectionStatus(ConnectionStatus::ERROR);
         throw Error(ErrorCode::ZMQ_ERROR, e.what());
     }
@@ -183,8 +183,8 @@ void ZeroMQHandler::setupDEALERROUTER() {
         m_socket->set(zmq::sockopt::rcvtimeo, m_timeout);
         m_socket->set(zmq::sockopt::sndtimeo, m_timeout);
         
-        qDebug() << "DEALER socket created with ID:" << QString::fromStdString(m_dealerId);
-        qDebug() << "DEALER connecting to:" << QString::fromStdString(m_endpoint);
+        std::cout << "DEALER socket created with ID: " << m_dealerId << std::endl;
+        std::cout << "DEALER connecting to: " << m_endpoint << std::endl;
         
     } else if (m_role == Role::ROUTER) {
         m_socket = std::make_unique<zmq::socket_t>(m_context, zmq::socket_type::router);
@@ -208,17 +208,17 @@ void ZeroMQHandler::setupDEALERROUTER() {
         // Set a default identity for ROUTER
         m_identity = "Client";
         
-        qDebug() << "ROUTER socket created, binding to:" << QString::fromStdString(bindEndpoint);
+        std::cout << "ROUTER socket created, binding to: " << bindEndpoint << std::endl;
     }
 }
 
 void ZeroMQHandler::setupREQREP() {
-    qDebug() << "Setting up REQ-REP pattern";
+    std::cout << "Setting up REQ-REP pattern" << std::endl;
     if (m_role == Role::REQUESTER) {
-        qDebug() << "Creating REQ socket";
+        std::cout << "Creating REQ socket" << std::endl;
         m_socket = std::make_unique<zmq::socket_t>(m_context, zmq::socket_type::req);
     } else if (m_role == Role::REPLIER) {
-        qDebug() << "Creating REP socket";
+        std::cout << "Creating REP socket" << std::endl;
         m_socket = std::make_unique<zmq::socket_t>(m_context, zmq::socket_type::rep);
     }
 }
@@ -229,7 +229,7 @@ void ZeroMQHandler::setupPUBSUB() {
         setCommonSocketOptions();
         // Add a small delay to allow subscribers to connect
         m_socket->set(zmq::sockopt::linger, 1000);
-        qDebug() << "PUB socket created";
+        std::cout << "PUB socket created" << std::endl;
     } else if (m_role == Role::SUBSCRIBER) {
         m_socket = std::make_unique<zmq::socket_t>(m_context, zmq::socket_type::sub);
         setCommonSocketOptions();
@@ -237,7 +237,7 @@ void ZeroMQHandler::setupPUBSUB() {
         m_socket->set(zmq::sockopt::subscribe, "");
         // Increase receive timeout for subscribers
         m_socket->set(zmq::sockopt::rcvtimeo, 5000);
-        qDebug() << "SUB socket created";
+        std::cout << "SUB socket created" << std::endl;
         // Add a small delay to ensure subscription is established
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     }
@@ -261,7 +261,7 @@ void ZeroMQHandler::setCommonSocketOptions() {
     m_socket->set(zmq::sockopt::linger, 0);
     m_socket->set(zmq::sockopt::reconnect_ivl, 100);
     
-    qDebug() << "Common socket options set with timeout:" << m_timeout << "ms";
+    std::cout << "Common socket options set with timeout: " << m_timeout << " ms" << std::endl;
 }
 
 void ZeroMQHandler::setTimeout(int timeout) {
@@ -297,7 +297,7 @@ RequestResult ZeroMQHandler::execute(const RequestConfig& config) {
             throw Error(ErrorCode::ZMQ_ERROR, "Subscribers cannot send messages");
         }
 
-        qDebug() << "Executing ZMQ request with body:" << QString::fromStdString(config.body);
+        std::cout << "Executing ZMQ request with body: " << config.body << std::endl;
         
         if (m_role == Role::PUBLISHER) {
             zmq::message_t message(config.body.data(), config.body.size());
@@ -314,11 +314,11 @@ RequestResult ZeroMQHandler::execute(const RequestConfig& config) {
             auto send_result = m_socket->send(message, zmq::send_flags::none);
             
             if (!send_result) {
-                qDebug() << "Failed to send DEALER message";
+                std::cout << "Failed to send DEALER message" << std::endl;
                 throw Error(ErrorCode::ZMQ_ERROR, "Failed to send message");
             }
             
-            qDebug() << "DEALER message sent successfully";
+            std::cout << "DEALER message sent successfully" << std::endl;
             emit messageReceived(QString::fromStdString(config.body));
             
             // Wait for response from ROUTER
@@ -327,7 +327,7 @@ RequestResult ZeroMQHandler::execute(const RequestConfig& config) {
             
             if (recv_result) {
                 std::string response_str(static_cast<char*>(response.data()), response.size());
-                qDebug() << "DEALER received response:" << QString::fromStdString(response_str);
+                std::cout << "DEALER received response: " << response_str << std::endl;
                 return createResult(response_str);
             }
             
@@ -351,7 +351,7 @@ RequestResult ZeroMQHandler::execute(const RequestConfig& config) {
                 throw Error(ErrorCode::ZMQ_ERROR, "Failed to send message");
             }
             
-            qDebug() << "ROUTER message sent successfully to" << QString::fromStdString(m_identity);
+            std::cout << "ROUTER message sent successfully to " << m_identity << std::endl;
             emit messageReceived(QString::fromStdString(config.body));
             return createResult(config.body);
         }
@@ -361,11 +361,11 @@ RequestResult ZeroMQHandler::execute(const RequestConfig& config) {
         auto send_result = m_socket->send(request, zmq::send_flags::none);
         
         if (!send_result) {
-            qDebug() << "Failed to send message";
+            std::cout << "Failed to send message" << std::endl;
             throw Error(ErrorCode::ZMQ_ERROR, "Failed to send message");
         }
         
-        qDebug() << "Message sent successfully";
+        std::cout << "Message sent successfully" << std::endl;
         emit messageReceived(QString::fromStdString(config.body));
         
         // For REQ-REP pattern, wait for response (only for REQUESTER)
@@ -375,7 +375,7 @@ RequestResult ZeroMQHandler::execute(const RequestConfig& config) {
             
             if (recv_result) {
                 std::string reply_str(static_cast<char*>(reply.data()), reply.size());
-                qDebug() << "Received reply:" << QString::fromStdString(reply_str);
+                std::cout << "Received reply: " << reply_str << std::endl;
                 return createResult(reply_str);
             } else {
                 throw Error(ErrorCode::TIMEOUT, "No reply received");
@@ -385,7 +385,7 @@ RequestResult ZeroMQHandler::execute(const RequestConfig& config) {
         return createResult(config.body);
         
     } catch (const zmq::error_t& e) {
-        qDebug() << "ZMQ error during execute:" << e.what();
+        std::cout << "ZMQ error during execute: " << e.what() << std::endl;
         throw Error(ErrorCode::ZMQ_ERROR, e.what());
     }
 }
@@ -404,13 +404,13 @@ void ZeroMQHandler::startPolling() {
     stopPolling();
     
     if (!m_socket) {
-        qDebug() << "Cannot start polling: socket not initialized";
+        std::cout << "Cannot start polling: socket not initialized" << std::endl;
         return;
     }
     
     m_running = true;
     m_pollThread = std::make_unique<std::thread>([this]() {
-        qDebug() << "Poll thread started for role:" << static_cast<int>(m_role);
+        std::cout << "Poll thread started for role: " << static_cast<int>(m_role) << std::endl;
         
         while (m_running) {
             try {
@@ -439,7 +439,7 @@ void ZeroMQHandler::startPolling() {
                     }
                 }
             } catch (const zmq::error_t& e) {
-                qDebug() << "Error in poll thread:" << e.what();
+                std::cout << "Error in poll thread: " << e.what() << std::endl;
                 emit errorOccurred(QString::fromStdString(e.what()));
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
             }
@@ -457,7 +457,7 @@ void ZeroMQHandler::handleREQREPMessage() {
             std::string reply = "Reply to: " + msg_str;
             zmq::message_t reply_msg(reply.data(), reply.size());
             if (m_socket->send(reply_msg, zmq::send_flags::none)) {
-                qDebug() << "REPLIER sent reply";
+                std::cout << "REPLIER sent reply" << std::endl;
             }
         }
     }
@@ -470,9 +470,9 @@ void ZeroMQHandler::handlePUBSUBMessage() {
             std::string msg_str(static_cast<char*>(message.data()), message.size());
             QString qmsg = QString::fromStdString(msg_str);
             
-            qDebug() << "SUB about to emit message:" << qmsg;
+            std::cout << "SUB about to emit message: " << qmsg.toStdString() << std::endl;
             emit messageReceived(qmsg);
-            qDebug() << "SUB emitted message:" << qmsg;
+            std::cout << "SUB emitted message: " << qmsg.toStdString() << std::endl;
         }
     }
 }
@@ -510,8 +510,8 @@ void ZeroMQHandler::handleDEALERROUTERMessage() {
                 std::string identityStr(static_cast<const char*>(messages[0].data()), messages[0].size());
                 std::string messageStr(static_cast<const char*>(messages[1].data()), messages[1].size());
                 
-                qDebug() << "ROUTER received message from client:" << QString::fromStdString(identityStr)
-                         << "content:" << QString::fromStdString(messageStr);
+                std::cout << "ROUTER received message from client: " << identityStr
+                          << " content: " << messageStr << std::endl;
                 
                 // Store the client identity for sending responses back
                 m_identity = identityStr;
@@ -528,20 +528,20 @@ void ZeroMQHandler::handleDEALERROUTERMessage() {
                     m_socket->send(identity, zmq::send_flags::sndmore);
                     m_socket->send(response, zmq::send_flags::none);
                     
-                    qDebug() << "ROUTER sent response to" << QString::fromStdString(m_identity)
-                             << ":" << QString::fromStdString(responseMsg);
+                    std::cout << "ROUTER sent response to " << m_identity
+                              << ": " << responseMsg << std::endl;
                 }
             }
         } else if (m_role == Role::DEALER) {
             if (!messages.empty()) {
                 std::string messageStr(static_cast<const char*>(messages[0].data()), messages[0].size());
-                qDebug() << "DEALER received message:" << QString::fromStdString(messageStr);
+                std::cout << "DEALER received message: " << messageStr << std::endl;
                 emit messageReceived(QString::fromStdString(messageStr));
             }
         }
     } catch (const zmq::error_t& e) {
         if (e.num() != EAGAIN) {  // Ignore would-block errors
-            qDebug() << "Error in DEALER-ROUTER message handling:" << e.what();
+            std::cout << "Error in DEALER-ROUTER message handling: " << e.what() << std::endl;
             emit errorOccurred(QString::fromStdString(e.what()));
         }
     }
@@ -559,7 +559,7 @@ void ZeroMQHandler::processIncomingMessage(const zmq::message_t& identity, zmq::
         if (m_role == Role::ROUTER && !identity.empty()) {
             std::string identityStr(static_cast<const char*>(identity.data()), identity.size());
             m_identity = identityStr;
-            qDebug() << "ROUTER received message from client:" << QString::fromStdString(identityStr);
+            std::cout << "ROUTER received message from client: " << identityStr << std::endl;
             
             std::lock_guard<std::mutex> lock(m_routerQueuesMutex);
             m_routerQueues[identityStr].push(messageStr);
@@ -583,7 +583,7 @@ bool ZeroMQHandler::sendMessage(const std::string& message, bool more) {
         zmq::send_flags flags = more ? zmq::send_flags::sndmore : zmq::send_flags::none;
         return m_socket->send(msg, flags).has_value();
     } catch (const zmq::error_t& e) {
-        qDebug() << "ZMQ send error:" << e.what();
+        std::cout << "ZMQ send error: " << e.what() << std::endl;
         return false;
     }
 }
@@ -595,7 +595,7 @@ void ZeroMQHandler::stopPolling() {
         try {
             m_pollThread->join();
         } catch (const std::exception& e) {
-            qDebug() << "Error joining poll thread:" << e.what();
+            std::cout << "Error joining poll thread: " << e.what() << std::endl;
         }
     }
     m_pollThread.reset();

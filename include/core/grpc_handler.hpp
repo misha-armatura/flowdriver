@@ -86,7 +86,7 @@ private:
     class ErrorCollector : public google::protobuf::compiler::MultiFileErrorCollector {
     public:
         void AddError(const std::string& filename, int line, int column,
-                      const std::string& message) override;
+                      const std::string& message);
         void RecordError(absl::string_view filename, int line, int column,
                          absl::string_view message);
     };
