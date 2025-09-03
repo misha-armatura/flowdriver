@@ -2,6 +2,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>
+#include <iostream>
 
 
 namespace flowdriver::ui {
@@ -11,12 +12,12 @@ BodyModel::BodyModel(QObject* parent)
     , m_content()
     , m_contentType()
 {
-    qDebug() << "BodyModel constructed, this:" << this;
+    std::cout << "BodyModel constructed, this: " << this << std::endl;
 }
 
 void BodyModel::setContent(const QString& content) {
     if (m_content != content) {
-        qDebug() << "BodyModel::setContent called with:" << content << "this:" << this;
+        std::cout << "BodyModel::setContent called with: " << content.toStdString() << " this: " << this << std::endl;
         m_content = content;
         emit contentChanged();
     }

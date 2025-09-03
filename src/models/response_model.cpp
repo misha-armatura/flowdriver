@@ -84,7 +84,7 @@ void ResponseModel::parseCookies(const std::vector<Header>& headers) {
 
 QString ResponseModel::formatJson(const QString& json) const {
     try {
-        return QString::fromStdString(json::parse(json.toStdString()).dump(2));
+        return QString::fromStdString(json::parse(std::string(json.toUtf8().constData())).dump(2));
     } catch ([[__maybe_unused__]]const json::parse_error& jsn) {
         return json; // Return original if not valid JSON
     }
