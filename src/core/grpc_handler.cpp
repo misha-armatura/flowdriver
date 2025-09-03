@@ -10,9 +10,32 @@
 #include <filesystem>
 #include <nlohmann/json.hpp>
 
+// Compatibility helper for different protobuf versions
+namespace {
+    // Use the util API for system libs compatibility
+    inline auto JsonStringToMessage(const std::string& json_string, google::protobuf::Message* message) {
+        return google::protobuf::util::JsonStringToMessage(json_string, message);
+    }
+    
+    inline auto MessageToJsonString(const google::protobuf::Message& message, std::string* json_string) {
+        google::protobuf::util::JsonPrintOptions options;
+        options.add_whitespace = true;
+        options.always_print_fields_with_no_presence = true;
+        return google::protobuf::util::MessageToJsonString(message, json_string, options);
+    }
+}
+
 namespace flowdriver {
 
 using json = nlohmann::json;
+
+void GrpcHandler::ErrorCollector::AddError(const std::string& filename, int line, int column, const std::string& message) {
+    qDebug() << "Proto Error:" 
+             << QString::fromStdString(filename)
+             << "line" << line 
+             << "column" << column 
+             << QString::fromStdString(message);
+}
 
 void GrpcHandler::ErrorCollector::RecordError(absl::string_view filename, int line, int column, absl::string_view message) {
     qDebug() << "Proto Error:" 
@@ -266,7 +289,7 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
         
         // Parse request JSON
         std::string json_request = config.body.empty() ? "{}" : config.body; // Use empty object if no body
-        auto status = google::protobuf::json::JsonStringToMessage(json_request, request);
+        auto status = JsonStringToMessage(json_request, request);
         if (!status.ok()) {
             std::string error_msg = "Failed to parse request JSON: ";
             error_msg += status.ToString();
@@ -310,12 +333,8 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
                 throw Error(ErrorCode::INVALID_ARGUMENT, "Failed to parse response");
             }
             
-            google::protobuf::json::PrintOptions options;
-            options.add_whitespace = true;
-            options.always_print_fields_with_no_presence = true;
-            
             std::string response_json;
-            status = google::protobuf::json::MessageToJsonString(*response, &response_json, options);
+            status = MessageToJsonString(*response, &response_json);
             if (!status.ok()) {
                 throw Error(ErrorCode::INVALID_ARGUMENT, "Failed to convert response to JSON");
             }
@@ -385,7 +404,7 @@ std::string GrpcHandler::serializeRequest(const std::string& json_request) {
         );
         
         // Convert JSON to protobuf
-        auto status = google::protobuf::json::JsonStringToMessage(json_obj.dump(), request.get());
+        auto status = JsonStringToMessage(json_obj.dump(), request.get());
         if (!status.ok()) {
             throw Error(ErrorCode::PARSE_ERROR, "Failed to convert JSON to protobuf: " + std::string(status.message()));
         }
@@ -401,10 +420,7 @@ std::string GrpcHandler::serializeRequest(const std::string& json_request) {
 
 std::string GrpcHandler::deserializeResponse(const google::protobuf::Message* response) {
     std::string json_string;
-    google::protobuf::json::PrintOptions options;
-    options.add_whitespace = true;
-    options.always_print_fields_with_no_presence = true;
-    auto status = google::protobuf::json::MessageToJsonString(*response, &json_string, options);
+    auto status = MessageToJsonString(*response, &json_string);
     if (!status.ok()) {
         throw Error(ErrorCode::PARSE_ERROR, "Failed to convert response to JSON: " + std::string(status.message()));
     }
