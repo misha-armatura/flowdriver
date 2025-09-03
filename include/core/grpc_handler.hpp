@@ -88,7 +88,7 @@ private:
         void AddError(const std::string& filename, int line, int column,
                       const std::string& message) override;
         void RecordError(absl::string_view filename, int line, int column,
-                         absl::string_view message) override;
+                         absl::string_view message);
     };
 
     // Proto file handling

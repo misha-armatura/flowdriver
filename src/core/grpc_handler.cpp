@@ -20,7 +20,7 @@ namespace {
     inline auto MessageToJsonString(const google::protobuf::Message& message, std::string* json_string) {
         google::protobuf::util::JsonPrintOptions options;
         options.add_whitespace = true;
-        options.always_print_fields_with_no_presence = true;
+        // Note: always_print_fields_with_no_presence not available in older protobuf versions
         return google::protobuf::util::MessageToJsonString(message, json_string, options);
     }
 }
