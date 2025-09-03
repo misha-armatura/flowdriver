@@ -446,7 +446,7 @@ GrpcStreamType GrpcHandler::getMethodStreamType(const std::string& service, cons
     const google::protobuf::ServiceDescriptor* service_desc = m_currentFile->FindServiceByName(service);
     if (!service_desc) {
         // Try with package name
-        std::string package = m_currentFile->package();
+        std::string package(m_currentFile->package());
         if (!package.empty()) {
             std::string full_name = package + "." + service;
             service_desc = m_currentFile->FindServiceByName(full_name);
