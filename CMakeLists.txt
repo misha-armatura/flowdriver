@@ -298,7 +298,7 @@ if(USE_SYSTEM_LIBS)
         target_link_libraries(flowdriver_core PUBLIC zmq)
     endif()
 else()
-    target_link_libraries(flowdriver_core PUBLIC ZeroMQ::ZeroMQ cppzmq)
+    target_link_libraries(flowdriver_core PUBLIC ZeroMQ::ZeroMQ)
 endif()
 
 target_include_directories(flowdriver_core
