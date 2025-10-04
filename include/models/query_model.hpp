@@ -13,13 +13,15 @@ class QueryModel : public QAbstractListModel {
 public:
     enum Roles {
         KeyRole = Qt::UserRole + 1,
-        ValueRole
+        ValueRole,
+        EnabledRole
     };
 
     explicit QueryModel(QObject* parent = nullptr);
 
     int rowCount(const QModelIndex& parent = QModelIndex()) const override;
     QVariant data(const QModelIndex& index, int role = Qt::DisplayRole) const override;
+    bool setData(const QModelIndex& index, const QVariant& value, int role = Qt::EditRole) override;
     QHash<int, QByteArray> roleNames() const override;
 
     Q_INVOKABLE void addQuery();
@@ -31,7 +33,13 @@ public:
     Q_INVOKABLE void clear();
 
 private:
-    QList<QPair<QString, QString>> m_queries;
+    struct QueryParam {
+        QString key;
+        QString value;
+        bool enabled = true;
+    };
+
+    QList<QueryParam> m_queries;
 };
 
 } // namespace flowdriver::ui 

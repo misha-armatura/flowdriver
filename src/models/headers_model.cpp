@@ -23,6 +23,8 @@ QVariant HeadersModel::data(const QModelIndex& index, int role) const {
             return header.name;
         case ValueRole:
             return header.value;
+        case EnabledRole:
+            return header.enabled;
         default:
             return QVariant();
     }
@@ -41,6 +43,9 @@ bool HeadersModel::setData(const QModelIndex& index, const QVariant& value, int 
         case ValueRole:
             header.value = value.toString();
             break;
+        case EnabledRole:
+            header.enabled = value.toBool();
+            break;
         default:
             return false;
     }
@@ -54,23 +59,27 @@ QHash<int, QByteArray> HeadersModel::roleNames() const {
     QHash<int, QByteArray> roles;
     roles[NameRole] = "name";
     roles[ValueRole] = "value";
+    roles[EnabledRole] = "enabled";
     return roles;
 }
 
 QVariantList HeadersModel::getHeaders() const {
     QVariantList result;
     for (const auto& header : m_headers) {
-        QVariantMap map;
-        map["name"] = header.name;
-        map["value"] = header.value;
-        result.append(map);
+        // Only include enabled headers
+        if (header.enabled) {
+            QVariantMap map;
+            map["name"] = header.name;
+            map["value"] = header.value;
+            result.append(map);
+        }
     }
     return result;
 }
 
 void HeadersModel::addHeader() {
     beginInsertRows(QModelIndex(), m_headers.size(), m_headers.size());
-    m_headers.push_back({"", ""});
+    m_headers.push_back({"", "", true});
     endInsertRows();
     emit headersChanged();
 }
@@ -106,7 +115,7 @@ void HeadersModel::updateValue(int index, const QString& name, const QString& va
 
 void HeadersModel::append(const QString& name, const QString& value) {
     beginInsertRows(QModelIndex(), m_headers.size(), m_headers.size());
-    m_headers.push_back({name, value});
+    m_headers.push_back({name, value, true});
     endInsertRows();
     emit headersChanged();
 }

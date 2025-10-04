@@ -40,7 +40,10 @@ Item {
         anchors.topMargin: label !== "" ? 4 : 0
         width: parent.width
         height: 44
-        
+
+        // Hide default indicator
+        indicator: Item {}
+
         onActivated: function(index) {
             root.activated(index)
         }
@@ -79,25 +82,15 @@ Item {
                 elide: Text.ElideRight
             }
             
-            // Dropdown arrow
+            // Dropdown arrow - simple triangle
             Text {
                 id: dropdownIcon
                 anchors.right: parent.right
                 anchors.rightMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
-                text: comboBox.popup.visible ? "▲" : "▼"
-                font.pixelSize: 12
+                text: "▼"
+                font.pixelSize: 10
                 color: Colors.surfaceVariantText
-                
-                transform: Rotation {
-                    origin.x: dropdownIcon.width / 2
-                    origin.y: dropdownIcon.height / 2
-                    angle: comboBox.popup.visible ? 180 : 0
-                    
-                    Behavior on angle {
-                        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-                    }
-                }
             }
         }
         

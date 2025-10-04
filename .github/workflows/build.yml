@@ -94,8 +94,48 @@ jobs:
         cd build/bin
         # Create app bundle with dependencies
         macdeployqt flowdriver.app -qmldir=../../qml
+
+        # Copy all Homebrew libraries that are dynamically linked
+        mkdir -p flowdriver.app/Contents/Frameworks
+
+        # Get all dylib dependencies and copy them
+        LIBS=$(otool -L flowdriver.app/Contents/MacOS/flowdriver | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath")
+        for lib in $LIBS; do
+          if [ -f "$lib" ]; then
+            cp "$lib" flowdriver.app/Contents/Frameworks/
+            chmod +w flowdriver.app/Contents/Frameworks/$(basename $lib)
+          fi
+        done
+
+        # Fix library paths using install_name_tool
+        for framework in flowdriver.app/Contents/Frameworks/*.dylib; do
+          if [ -f "$framework" ]; then
+            BASENAME=$(basename "$framework")
+            # Change ID
+            install_name_tool -id "@rpath/$BASENAME" "$framework"
+
+            # Fix dependencies in the library itself
+            DEPS=$(otool -L "$framework" | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath")
+            for dep in $DEPS; do
+              DEP_BASENAME=$(basename "$dep")
+              install_name_tool -change "$dep" "@rpath/$DEP_BASENAME" "$framework"
+            done
+          fi
+        done
+
+        # Fix main executable
+        DEPS=$(otool -L flowdriver.app/Contents/MacOS/flowdriver | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath")
+        for dep in $DEPS; do
+          DEP_BASENAME=$(basename "$dep")
+          install_name_tool -change "$dep" "@rpath/$DEP_BASENAME" flowdriver.app/Contents/MacOS/flowdriver
+        done
+
+        # Add rpath
+        install_name_tool -add_rpath "@executable_path/../Frameworks" flowdriver.app/Contents/MacOS/flowdriver || true
+
         # Ad-hoc sign to avoid "damaged" error
         codesign --force --deep --sign - flowdriver.app
+
         # Create DMG
         hdiutil create -volname "FlowDriver" -srcfolder flowdriver.app -ov -format UDZO flowdriver-macos-arm64.dmg
 

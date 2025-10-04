@@ -14,7 +14,8 @@ class HeadersModel : public QAbstractListModel {
 public:
     enum Roles {
         NameRole = Qt::UserRole + 1,
-        ValueRole
+        ValueRole,
+        EnabledRole
     };
 
     explicit HeadersModel(QObject* parent = nullptr);
@@ -42,6 +43,7 @@ private:
     struct Header {
         QString name;
         QString value;
+        bool enabled = true;
     };
     std::vector<Header> m_headers;
 };

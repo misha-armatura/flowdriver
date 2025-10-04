@@ -151,7 +151,7 @@ Rectangle {
             }
             SimpleAppButton {
                 Layout.preferredWidth: 120
-                Layout.topMargin: 22  // Align with input field (label height + spacing)
+                Layout.alignment: Qt.AlignBottom
                 visible: protocolCombo.currentIndex === 1  // grpc
                 text: "Browse"
                 emoji: "📁"
@@ -162,7 +162,7 @@ Rectangle {
             // Connect/Send button
             SimpleAppButton {
                 Layout.preferredWidth: 140
-                Layout.topMargin: 22  // Align with input field (label height + spacing)
+                Layout.alignment: Qt.AlignBottom
                 text: {
                     if (requestManager.isConnected) return "Disconnect"
                     if (isWSorZMQ) return "Connect"
@@ -263,11 +263,11 @@ Rectangle {
             visible: protocolCombo.currentIndex === 1  // grpc
             Layout.fillWidth: true
             Layout.fillHeight: true
-            Layout.maximumHeight: 600  // Limit height to prevent overflow
+            contentWidth: availableWidth  // Ensure content fills full width
             clip: true
-            
+
             ColumnLayout {
-                width: parent.width
+                width: parent.parent.width  // Use ScrollView's width, not contentItem
                 spacing: Spacing.md
 
 
@@ -288,7 +288,7 @@ Rectangle {
 
                 SimpleAppButton {
                     Layout.preferredWidth: 140
-                    Layout.alignment: Qt.AlignVCenter
+                    Layout.alignment: Qt.AlignBottom
                     text: sslCheckbox.checked ? "SSL: ON" : "SSL: OFF"
                     emoji: "🔒"
                     variant: sslCheckbox.checked ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
@@ -696,22 +696,22 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     
-                    // Custom headers editor
+                    // Custom headers editor - Postman-style table
                     ColumnLayout {
                         spacing: Spacing.md
-                        
+
                         RowLayout {
                             Layout.fillWidth: true
-                            
+
                             Text {
                                 text: "📋 Headers"
                                 font.pixelSize: 16
                                 font.weight: Font.Medium
                                 color: Colors.backgroundText
                             }
-                            
+
                             Item { Layout.fillWidth: true }
-                            
+
                             SimpleAppButton {
                                 Layout.preferredWidth: 120
                                 text: "Add Header"
@@ -722,73 +722,227 @@ Rectangle {
                                 }
                             }
                         }
-                        
+
+                        // Postman-style table with header row
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            color: Colors.inputBackground
+                            color: Colors.surface
                             border.color: Colors.inputBorder
                             border.width: 1
                             radius: Spacing.radiusMd
-                            
-                            ScrollView {
+
+                            ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: 16
-                                clip: true
-                                
-                                ColumnLayout {
-                                    width: parent.width
-                                    spacing: Spacing.sm
-                                    
-                                    Repeater {
-                                        model: headersModel
-                                        
-                                        RowLayout {
+                                spacing: 0
+
+                                // Table header
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 36
+                                    color: Colors.surfaceVariant
+                                    radius: Spacing.radiusMd
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 12
+                                        anchors.rightMargin: 12
+                                        spacing: 0
+
+                                        // Checkbox column header
+                                        Item {
+                                            Layout.preferredWidth: 40
+                                        }
+
+                                        // Vertical separator
+                                        Rectangle {
+                                            Layout.preferredWidth: 1
+                                            Layout.fillHeight: true
+                                            color: Colors.outlineVariant
+                                        }
+
+                                        // Key column header
+                                        Text {
                                             Layout.fillWidth: true
-                                            spacing: Spacing.sm
-                                            
-                                            SimpleAppTextField {
+                                            Layout.preferredWidth: 200
+                                            Layout.leftMargin: 12
+                                            text: "Key"
+                                            font.pixelSize: 12
+                                            font.weight: Font.Medium
+                                            color: Colors.surfaceVariantText
+                                        }
+
+                                        // Vertical separator
+                                        Rectangle {
+                                            Layout.preferredWidth: 1
+                                            Layout.fillHeight: true
+                                            color: Colors.outlineVariant
+                                        }
+
+                                        // Value column header
+                                        Text {
+                                            Layout.fillWidth: true
+                                            Layout.leftMargin: 12
+                                            text: "Value"
+                                            font.pixelSize: 12
+                                            font.weight: Font.Medium
+                                            color: Colors.surfaceVariantText
+                                        }
+
+                                        // Vertical separator
+                                        Rectangle {
+                                            Layout.preferredWidth: 1
+                                            Layout.fillHeight: true
+                                            color: Colors.outlineVariant
+                                        }
+
+                                        // Actions column header
+                                        Item {
+                                            Layout.preferredWidth: 50
+                                        }
+                                    }
+                                }
+
+                                // Horizontal separator
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 1
+                                    color: Colors.outlineVariant
+                                }
+
+                                // Table content
+                                ScrollView {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    clip: true
+
+                                    ColumnLayout {
+                                        width: parent.width
+                                        spacing: 0
+
+                                        Repeater {
+                                            model: headersModel
+
+                                            Rectangle {
                                                 Layout.fillWidth: true
-                                                placeholderText: "Header name"
-                                                text: model.name || ""
-                                                onTextChanged: {
-                                                    if (headersModel && index >= 0) {
-                                                        headersModel.setData(headersModel.index(index, 0), text, headersModel.NameRole)
-                                                    }
-                                                }
-                                            }
-                                            
-                                            SimpleAppTextField {
-                                                Layout.fillWidth: true
-                                                placeholderText: "Header value"
-                                                text: model.value || ""
-                                                onTextChanged: {
-                                                    if (headersModel && index >= 0) {
-                                                        headersModel.setData(headersModel.index(index, 0), text, headersModel.ValueRole)
-                                                    }
-                                                }
-                                            }
-                                            
-                                            SimpleAppButton {
-                                                Layout.preferredWidth: 44
                                                 Layout.preferredHeight: 44
-                                                text: "🗑️"
-                                                variant: SimpleAppButton.Variant.Destructive
-                                                onClicked: {
-                                                    headersModel.remove(index)
+                                                color: index % 2 === 0 ? "transparent" : Colors.surfaceVariant
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 12
+                                                    anchors.rightMargin: 12
+                                                    spacing: 0
+
+                                                    // Checkbox
+                                                    CheckBox {
+                                                        Layout.preferredWidth: 40
+                                                        checked: model.enabled !== undefined ? model.enabled : true
+                                                        onCheckedChanged: {
+                                                            if (headersModel && index >= 0) {
+                                                                headersModel.setData(headersModel.index(index, 0), checked, headersModel.EnabledRole)
+                                                            }
+                                                        }
+                                                    }
+
+                                                    // Vertical separator
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 1
+                                                        Layout.fillHeight: true
+                                                        color: Colors.outlineVariant
+                                                    }
+
+                                                    // Key input
+                                                    TextField {
+                                                        Layout.fillWidth: true
+                                                        Layout.preferredWidth: 200
+                                                        Layout.leftMargin: 8
+                                                        Layout.rightMargin: 8
+                                                        placeholderText: "Header name"
+                                                        text: model.name || ""
+                                                        font.pixelSize: 13
+                                                        background: null
+                                                        selectByMouse: true
+                                                        onTextChanged: {
+                                                            if (headersModel && index >= 0) {
+                                                                headersModel.setData(headersModel.index(index, 0), text, headersModel.NameRole)
+                                                            }
+                                                        }
+                                                    }
+
+                                                    // Vertical separator
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 1
+                                                        Layout.fillHeight: true
+                                                        color: Colors.outlineVariant
+                                                    }
+
+                                                    // Value input
+                                                    TextField {
+                                                        Layout.fillWidth: true
+                                                        Layout.leftMargin: 8
+                                                        Layout.rightMargin: 8
+                                                        placeholderText: "Header value"
+                                                        text: model.value || ""
+                                                        font.pixelSize: 13
+                                                        background: null
+                                                        selectByMouse: true
+                                                        onTextChanged: {
+                                                            if (headersModel && index >= 0) {
+                                                                headersModel.setData(headersModel.index(index, 0), text, headersModel.ValueRole)
+                                                            }
+                                                        }
+                                                    }
+
+                                                    // Vertical separator
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 1
+                                                        Layout.fillHeight: true
+                                                        color: Colors.outlineVariant
+                                                    }
+
+                                                    // Delete button
+                                                    Button {
+                                                        Layout.preferredWidth: 50
+                                                        Layout.preferredHeight: 32
+                                                        text: "🗑️"
+                                                        flat: true
+                                                        onClicked: {
+                                                            headersModel.remove(index)
+                                                        }
+                                                        background: Rectangle {
+                                                            color: parent.hovered ? Colors.error : "transparent"
+                                                            opacity: parent.hovered ? 0.1 : 0
+                                                            radius: 4
+                                                        }
+                                                    }
+                                                }
+
+                                                // Bottom border for each row
+                                                Rectangle {
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.left: parent.left
+                                                    anchors.right: parent.right
+                                                    height: 1
+                                                    color: Colors.outlineVariant
                                                 }
                                             }
                                         }
-                                    }
-                                    
-                                    // Empty state
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: "No headers added yet. Click 'Add Header' to get started."
-                                        color: Colors.surfaceVariantText
-                                        font.pixelSize: 14
-                                        horizontalAlignment: Text.AlignHCenter
-                                        visible: headersModel.rowCount() === 0
+
+                                        // Empty state
+                                        Item {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 100
+                                            visible: headersModel.rowCount() === 0
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "No headers added yet.\nClick 'Add Header' to get started."
+                                                color: Colors.surfaceVariantText
+                                                font.pixelSize: 14
+                                                horizontalAlignment: Text.AlignHCenter
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -804,30 +958,31 @@ Rectangle {
                     // Custom query editor
                     ColumnLayout {
                         spacing: Spacing.md
-                        
+
                         RowLayout {
                             Layout.fillWidth: true
-                            
+
                             Text {
                                 text: "🔍 Query Parameters"
                                 font.pixelSize: 16
                                 font.weight: Font.Medium
                                 color: Colors.backgroundText
                             }
-                            
+
                             Item { Layout.fillWidth: true }
-                            
+
                             SimpleAppButton {
                                 Layout.preferredWidth: 140
                                 text: "Add Parameter"
                                 emoji: "➕"
                                 variant: SimpleAppButton.Variant.Secondary
                                 onClicked: {
-                                    queryModel.append("", "")
+                                    queryModel.addQuery()
                                 }
                             }
                         }
-                        
+
+                        // Postman-style table
                         Rectangle {
                             Layout.fillWidth: true
                             Layout.fillHeight: true
@@ -835,65 +990,203 @@ Rectangle {
                             border.color: Colors.inputBorder
                             border.width: 1
                             radius: Spacing.radiusMd
-                            
-                            ScrollView {
+
+                            ColumnLayout {
                                 anchors.fill: parent
-                                anchors.margins: 16
-                                clip: true
-                                
-                                ColumnLayout {
-                                    width: parent.width
-                                    spacing: Spacing.sm
-                                    
-                                    Repeater {
-                                        model: queryModel
-                                        
-                                        RowLayout {
+                                spacing: 0
+
+                                // Table header
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 36
+                                    color: Colors.surfaceVariant
+                                    radius: Spacing.radiusMd
+
+                                    Rectangle {
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        height: parent.height / 2
+                                        color: Colors.surfaceVariant
+                                    }
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 8
+                                        anchors.rightMargin: 8
+                                        spacing: 0
+
+                                        Item {
+                                            Layout.preferredWidth: 40
+                                        }
+
+                                        Rectangle {
+                                            Layout.preferredWidth: 1
+                                            Layout.fillHeight: true
+                                            color: Colors.outlineVariant
+                                        }
+
+                                        Text {
                                             Layout.fillWidth: true
-                                            spacing: Spacing.sm
-                                            
-                                            SimpleAppTextField {
+                                            Layout.leftMargin: 16
+                                            text: "Key"
+                                            font.pixelSize: 12
+                                            font.weight: Font.Medium
+                                            color: Colors.backgroundText
+                                            verticalAlignment: Text.AlignVCenter
+                                        }
+
+                                        Rectangle {
+                                            Layout.preferredWidth: 1
+                                            Layout.fillHeight: true
+                                            color: Colors.outlineVariant
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            Layout.leftMargin: 16
+                                            text: "Value"
+                                            font.pixelSize: 12
+                                            font.weight: Font.Medium
+                                            color: Colors.backgroundText
+                                            verticalAlignment: Text.AlignVCenter
+                                        }
+
+                                        Rectangle {
+                                            Layout.preferredWidth: 1
+                                            Layout.fillHeight: true
+                                            color: Colors.outlineVariant
+                                        }
+
+                                        Item {
+                                            Layout.preferredWidth: 60
+                                        }
+                                    }
+                                }
+
+                                // Scrollable content
+                                ScrollView {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    clip: true
+
+                                    ColumnLayout {
+                                        width: parent.width
+                                        spacing: 0
+
+                                        Repeater {
+                                            model: queryModel
+
+                                            Rectangle {
                                                 Layout.fillWidth: true
-                                                placeholderText: "Parameter name"
-                                                text: model.name || ""
-                                                onTextChanged: {
-                                                    if (queryModel && index >= 0) {
-                                                        queryModel.setData(queryModel.index(index, 0), text, queryModel.NameRole)
-                                                    }
-                                                }
-                                            }
-                                            
-                                            SimpleAppTextField {
-                                                Layout.fillWidth: true
-                                                placeholderText: "Parameter value"
-                                                text: model.value || ""
-                                                onTextChanged: {
-                                                    if (queryModel && index >= 0) {
-                                                        queryModel.setData(queryModel.index(index, 0), text, queryModel.ValueRole)
-                                                    }
-                                                }
-                                            }
-                                            
-                                            SimpleAppButton {
-                                                Layout.preferredWidth: 44
                                                 Layout.preferredHeight: 44
-                                                text: "🗑️"
-                                                variant: SimpleAppButton.Variant.Destructive
-                                                onClicked: {
-                                                    queryModel.remove(index)
+                                                color: index % 2 === 0 ? "transparent" : Colors.surfaceVariant
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 8
+                                                    anchors.rightMargin: 8
+                                                    spacing: 0
+
+                                                    CheckBox {
+                                                        Layout.preferredWidth: 40
+                                                        Layout.alignment: Qt.AlignVCenter
+                                                        checked: model.enabled !== undefined ? model.enabled : true
+                                                        onCheckedChanged: {
+                                                            queryModel.setData(queryModel.index(index, 0), checked, queryModel.EnabledRole)
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 1
+                                                        Layout.fillHeight: true
+                                                        color: Colors.outlineVariant
+                                                    }
+
+                                                    TextField {
+                                                        Layout.fillWidth: true
+                                                        Layout.leftMargin: 8
+                                                        Layout.rightMargin: 8
+                                                        placeholderText: "Parameter key"
+                                                        text: model.key || ""
+                                                        font.pixelSize: 14
+                                                        color: Colors.backgroundText
+                                                        background: null
+                                                        verticalAlignment: TextInput.AlignVCenter
+                                                        selectByMouse: true
+                                                        onTextChanged: {
+                                                            if (queryModel && index >= 0) {
+                                                                queryModel.setData(queryModel.index(index, 0), text, queryModel.KeyRole)
+                                                            }
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 1
+                                                        Layout.fillHeight: true
+                                                        color: Colors.outlineVariant
+                                                    }
+
+                                                    TextField {
+                                                        Layout.fillWidth: true
+                                                        Layout.leftMargin: 8
+                                                        Layout.rightMargin: 8
+                                                        placeholderText: "Parameter value"
+                                                        text: model.value || ""
+                                                        font.pixelSize: 14
+                                                        color: Colors.backgroundText
+                                                        background: null
+                                                        verticalAlignment: TextInput.AlignVCenter
+                                                        selectByMouse: true
+                                                        onTextChanged: {
+                                                            if (queryModel && index >= 0) {
+                                                                queryModel.setData(queryModel.index(index, 0), text, queryModel.ValueRole)
+                                                            }
+                                                        }
+                                                    }
+
+                                                    Rectangle {
+                                                        Layout.preferredWidth: 1
+                                                        Layout.fillHeight: true
+                                                        color: Colors.outlineVariant
+                                                    }
+
+                                                    Button {
+                                                        Layout.preferredWidth: 60
+                                                        Layout.preferredHeight: 32
+                                                        text: "🗑️"
+                                                        background: Rectangle {
+                                                            color: parent.hovered ? Colors.errorContainer : "transparent"
+                                                            radius: 4
+                                                        }
+                                                        contentItem: Text {
+                                                            text: parent.text
+                                                            font.pixelSize: 16
+                                                            horizontalAlignment: Text.AlignHCenter
+                                                            verticalAlignment: Text.AlignVCenter
+                                                        }
+                                                        onClicked: {
+                                                            queryModel.removeQuery(index)
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
-                                    
-                                    // Empty state
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: "No query parameters added yet. Click 'Add Parameter' to get started."
-                                        color: Colors.surfaceVariantText
-                                        font.pixelSize: 14
-                                        horizontalAlignment: Text.AlignHCenter
-                                        visible: queryModel.rowCount() === 0
+
+                                        // Empty state
+                                        Item {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 100
+                                            visible: queryModel.rowCount() === 0
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "No query parameters added yet.\nClick 'Add Parameter' to get started."
+                                                color: Colors.surfaceVariantText
+                                                font.pixelSize: 14
+                                                horizontalAlignment: Text.AlignHCenter
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -1068,7 +1361,7 @@ Rectangle {
                             SimpleAppButton {
                                 id: sendButton
                                 Layout.preferredWidth: 100
-                                Layout.topMargin: 22  // Align with input field (label height + spacing)
+                                Layout.alignment: Qt.AlignBottom
                                 text: "Send"
                                 emoji: "📤"
                                 variant: SimpleAppButton.Variant.Primary
