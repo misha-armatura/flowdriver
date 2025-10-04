@@ -41,12 +41,18 @@ sudo apt-get install -y \
   libboost-system-dev \
   libssl-dev \
   libzmq3-dev \
-  libcppzmq-dev \
   nlohmann-json3-dev \
   build-essential \
   cmake \
   pkg-config \
-  git
+  git \
+  wget
+
+# cppzmq is header-only and not packaged in Ubuntu 24.04, install manually
+wget https://github.com/zeromq/cppzmq/archive/v4.11.0.tar.gz
+tar -xzf v4.11.0.tar.gz
+sudo cp cppzmq-4.11.0/*.hpp /usr/include/
+rm -rf v4.11.0.tar.gz cppzmq-4.11.0
 ```
 
 #### Build
@@ -69,7 +75,7 @@ Works on both Intel and Apple Silicon.
 
 #### Prerequisites
 ```bash
-brew install qt6 grpc protobuf boost zeromq nlohmann-json
+brew install qt6 grpc protobuf boost zeromq cppzmq nlohmann-json
 ```
 
 #### Build

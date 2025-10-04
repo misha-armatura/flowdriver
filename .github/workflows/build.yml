@@ -32,12 +32,17 @@ jobs:
           libboost-system-dev \
           libssl-dev \
           libzmq3-dev \
-          libcppzmq-dev \
           nlohmann-json3-dev \
           build-essential \
           cmake \
           pkg-config \
-          git
+          git \
+          wget
+
+        # cppzmq is header-only, install manually
+        wget https://github.com/zeromq/cppzmq/archive/v4.11.0.tar.gz
+        tar -xzf v4.11.0.tar.gz
+        sudo cp cppzmq-4.11.0/*.hpp /usr/include/
 
     - name: Configure CMake
       run: |
@@ -70,7 +75,7 @@ jobs:
 
     - name: Install dependencies
       run: |
-        brew install qt6 grpc protobuf boost zeromq nlohmann-json
+        brew install qt6 grpc protobuf boost zeromq cppzmq nlohmann-json
 
     - name: Configure CMake
       run: |
@@ -111,19 +116,21 @@ jobs:
         modules: 'qtwebsockets'
 
     - name: Setup vcpkg
-      uses: microsoft/setup-vcpkg@v1
-      with:
-        vcpkg-version: 'latest'
+      run: |
+        git clone https://github.com/Microsoft/vcpkg.git C:\vcpkg
+        cd C:\vcpkg
+        .\bootstrap-vcpkg.bat
+        .\vcpkg integrate install
 
     - name: Install dependencies via vcpkg
       run: |
-        vcpkg install grpc:x64-windows protobuf:x64-windows boost-url:x64-windows zeromq:x64-windows cppzmq:x64-windows nlohmann-json:x64-windows abseil:x64-windows
+        C:\vcpkg\vcpkg install grpc:x64-windows protobuf:x64-windows boost-url:x64-windows zeromq:x64-windows cppzmq:x64-windows nlohmann-json:x64-windows abseil:x64-windows
 
     - name: Configure CMake
       run: |
         mkdir build
         cd build
-        cmake .. -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+        cmake .. -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON -DCMAKE_TOOLCHAIN_FILE=C:\vcpkg\scripts\buildsystems\vcpkg.cmake
 
     - name: Build
       run: |
