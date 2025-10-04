@@ -1,0 +1,172 @@
+name: Build Multi-Platform
+
+on:
+  push:
+    branches: [ master, develop ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ master, develop ]
+  workflow_dispatch:
+
+jobs:
+  build-ubuntu:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          qt6-base-dev \
+          qt6-declarative-dev \
+          qt6-websockets-dev \
+          libgrpc++-dev \
+          libgrpc-dev \
+          protobuf-compiler-grpc \
+          libprotobuf-dev \
+          libabsl-dev \
+          libboost-url-dev \
+          libboost-system-dev \
+          libssl-dev \
+          libzmq3-dev \
+          libcppzmq-dev \
+          nlohmann-json3-dev \
+          build-essential \
+          cmake \
+          pkg-config \
+          git
+
+    - name: Configure CMake
+      run: |
+        mkdir build
+        cd build
+        cmake .. -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON
+
+    - name: Build
+      run: |
+        cd build
+        make -j$(nproc)
+
+    - name: Package
+      run: |
+        cd build
+        strip bin/flowdriver
+        tar -czf flowdriver-linux-x86_64.tar.gz -C bin flowdriver
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: flowdriver-linux-x86_64
+        path: build/flowdriver-linux-x86_64.tar.gz
+
+  build-macos:
+    runs-on: macos-14  # macOS on Apple Silicon
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        brew install qt6 grpc protobuf boost zeromq nlohmann-json
+
+    - name: Configure CMake
+      run: |
+        mkdir build
+        cd build
+        cmake .. -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON
+
+    - name: Build
+      run: |
+        cd build
+        make -j$(sysctl -n hw.ncpu)
+
+    - name: Package
+      run: |
+        cd build/bin
+        # Create app bundle with dependencies
+        macdeployqt flowdriver.app -qmldir=../../qml
+        # Create DMG
+        hdiutil create -volname "FlowDriver" -srcfolder flowdriver.app -ov -format UDZO flowdriver-macos-arm64.dmg
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: flowdriver-macos-arm64
+        path: build/bin/flowdriver-macos-arm64.dmg
+
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: '6.7.*'
+        arch: 'win64_msvc2019_64'
+        modules: 'qtwebsockets'
+
+    - name: Setup vcpkg
+      uses: microsoft/setup-vcpkg@v1
+      with:
+        vcpkg-version: 'latest'
+
+    - name: Install dependencies via vcpkg
+      run: |
+        vcpkg install grpc:x64-windows protobuf:x64-windows boost-url:x64-windows zeromq:x64-windows cppzmq:x64-windows nlohmann-json:x64-windows abseil:x64-windows
+
+    - name: Configure CMake
+      run: |
+        mkdir build
+        cd build
+        cmake .. -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+
+    - name: Build
+      run: |
+        cd build
+        cmake --build . --config Release --parallel
+
+    - name: Package
+      run: |
+        cd build/bin/Release
+        # Qt deploy tool will copy necessary DLLs
+        windeployqt flowdriver.exe --qmldir ../../../qml --release --no-translations
+        7z a flowdriver-windows-x64.zip flowdriver.exe *.dll
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: flowdriver-windows-x64
+        path: build/bin/Release/flowdriver-windows-x64.zip
+
+  release:
+    needs: [build-ubuntu, build-macos, build-windows]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Download all artifacts
+      uses: actions/download-artifact@v4
+      with:
+        path: artifacts
+
+    - name: Create Release
+      uses: softprops/action-gh-release@v1
+      with:
+        files: |
+          artifacts/flowdriver-linux-x86_64/flowdriver-linux-x86_64.tar.gz
+          artifacts/flowdriver-macos-arm64/flowdriver-macos-arm64.dmg
+          artifacts/flowdriver-windows-x64/flowdriver-windows-x64.zip
+        draft: false
+        prerelease: false
+        generate_release_notes: true
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

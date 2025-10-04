@@ -2,87 +2,169 @@ cmake_minimum_required(VERSION 3.16)
 
 project(flowdriver VERSION 0.9.0 LANGUAGES CXX)
 
+# ---- Toolchain / language -----------------------------------------------------
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Option to use system-installed libraries vs FetchContent
+option(USE_SYSTEM_LIBS "Use system-installed libraries instead of FetchContent" ON)
+
+# Compiler warnings
+if(MSVC)
+  add_compile_options(/permissive- /Zc:__cplusplus /W4)
+else()
+  add_compile_options(-Wall -Wextra -Wpedantic)
+endif()
+
+# ---- Qt from system (always required) ----------------------------------------
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
-
-# Option to use FetchContent instead of system packages
-option(USE_SYSTEM_LIBS "Use system-installed libraries instead of fetching them" ON)
-
-# Always require Qt6 from system as it's complex to build
 find_package(Qt6 REQUIRED COMPONENTS Quick Core Network WebSockets Gui Qml QuickControls2)
 
+# ---- Project includes ---------------------------------------------------------
+include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+# ---- Dependencies -------------------------------------------------------------
 if(USE_SYSTEM_LIBS)
     message(STATUS "Using system-installed libraries")
-    
-    # System package dependencies
+
+    # Find gRPC and protobuf
     find_package(gRPC CONFIG REQUIRED)
-    find_package(absl REQUIRED COMPONENTS
-        base
-        strings
-        str_format
-        cord
-        time
-    )
-    find_package(Boost REQUIRED COMPONENTS 
-        system    # Required by Beast
-        url       # For URL parsing
-    )
-    find_package(OpenSSL REQUIRED)  # Required by Beast
-    find_package(nlohmann_json REQUIRED)
+    find_package(Protobuf REQUIRED)
 
-    # ZeroMQ handling for system libs
-    find_package(ZeroMQ QUIET)
-    
-    if(NOT ZeroMQ_FOUND)
-        # Try pkg-config if find_package fails
-        find_package(PkgConfig REQUIRED)
-        pkg_check_modules(ZMQ REQUIRED libzmq>=4.0.0)
-    endif()
+    # Find Abseil (required by gRPC)
+    find_package(absl REQUIRED)
 
-    find_path(CPPZMQ_INCLUDE_DIR NAMES zmq.hpp
-        HINTS /opt/homebrew/include /usr/local/include /usr/include)
+    # Find OpenSSL (required by Beast for HTTPS)
+    find_package(OpenSSL REQUIRED)
+
+    # Find Boost
+    find_package(Boost REQUIRED)
+
+    # Find nlohmann_json
+    find_package(nlohmann_json 3.0.0 REQUIRED)
+
+    # Find ZeroMQ
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(ZMQ REQUIRED libzmq>=4.0.0)
+
+    # Find cppzmq headers
+    find_path(CPPZMQ_INCLUDE_DIR
+        NAMES zmq.hpp
+        HINTS
+            /opt/homebrew/include    # macOS Homebrew ARM
+            /usr/local/include       # macOS Homebrew Intel / Linux
+            /usr/include             # Linux
+            ${CMAKE_PREFIX_PATH}/include
+    )
     if(NOT CPPZMQ_INCLUDE_DIR)
-        message(WARNING "cppzmq header 'zmq.hpp' not found")
+        message(FATAL_ERROR "cppzmq header 'zmq.hpp' not found")
     endif()
 
-    if(APPLE AND NOT TARGET libzmq AND NOT TARGET ZeroMQ::ZeroMQ)
-        link_directories(/opt/homebrew/opt/zeromq/lib)
+    # ---- Create imported targets for consistency ------------------------------
+
+    # gRPC targets (should already exist from find_package)
+    if(NOT TARGET gRPC::grpc++)
+        message(FATAL_ERROR "gRPC::grpc++ target not found")
     endif()
+    if(NOT TARGET gRPC::grpc++_reflection)
+        message(FATAL_ERROR "gRPC::grpc++_reflection target not found")
+    endif()
+
+    # Protobuf targets
+    if(NOT TARGET protobuf::libprotobuf)
+        if(TARGET protobuf::protobuf)
+            add_library(protobuf::libprotobuf ALIAS protobuf::protobuf)
+        else()
+            message(FATAL_ERROR "protobuf::libprotobuf not found")
+        endif()
+    endif()
+    if(NOT TARGET protobuf::protoc)
+        message(FATAL_ERROR "protobuf::protoc not found")
+    endif()
+
+    # Create Boost::system and Boost::url targets
+    # Boost 1.89.0+: system is header-only, url needs linking
+    if(NOT TARGET Boost::system)
+        add_library(Boost::system INTERFACE IMPORTED)
+        set_target_properties(Boost::system PROPERTIES
+            INTERFACE_INCLUDE_DIRECTORIES "${Boost_INCLUDE_DIRS}"
+        )
+    endif()
+
+    if(NOT TARGET Boost::url)
+        # Try to find boost_url library
+        find_library(BOOST_URL_LIB
+            NAMES boost_url libboost_url
+            PATHS
+                ${Boost_LIBRARY_DIRS}
+                /opt/homebrew/opt/boost/lib
+                /usr/local/lib
+                /usr/lib
+                /usr/lib/x86_64-linux-gnu
+        )
+
+        if(BOOST_URL_LIB)
+            add_library(Boost::url INTERFACE IMPORTED)
+            set_target_properties(Boost::url PROPERTIES
+                INTERFACE_INCLUDE_DIRECTORIES "${Boost_INCLUDE_DIRS}"
+                INTERFACE_LINK_LIBRARIES "${BOOST_URL_LIB}"
+            )
+        else()
+            message(FATAL_ERROR "boost_url library not found")
+        endif()
+    endif()
+
+    # Create ZeroMQ target
+    add_library(ZeroMQ::ZeroMQ INTERFACE IMPORTED)
+    set_target_properties(ZeroMQ::ZeroMQ PROPERTIES
+        INTERFACE_INCLUDE_DIRECTORIES "${ZMQ_INCLUDE_DIRS};${CPPZMQ_INCLUDE_DIR}"
+        INTERFACE_LINK_DIRECTORIES "${ZMQ_LIBRARY_DIRS}"
+        INTERFACE_LINK_LIBRARIES "${ZMQ_LINK_LIBRARIES}"
+    )
+
+    # Find protoc and grpc_cpp_plugin
+    find_program(PROTOC_EXECUTABLE protoc
+        HINTS
+            /opt/homebrew/bin
+            /usr/local/bin
+            ${CMAKE_PREFIX_PATH}/bin
+        REQUIRED
+    )
+
+    find_program(GRPC_CPP_PLUGIN grpc_cpp_plugin
+        HINTS
+            /opt/homebrew/bin
+            /usr/local/bin
+            ${CMAKE_PREFIX_PATH}/bin
+        REQUIRED
+    )
 
 else()
+    # ---- FetchContent mode ----------------------------------------------------
     message(STATUS "Using FetchContent to download and build libraries")
     include(FetchContent)
-    
-    # Set policies and options for FetchContent builds
-    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)  # Allow setting options
-    set(CMAKE_POLICY_DEFAULT_CMP0063 NEW)  # Honor visibility properties
-    
-    # Disable installation for all FetchContent dependencies
-    set(ABSL_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
-    set(ABSL_PROPAGATE_CXX_STD ON CACHE BOOL "" FORCE)
-    set(protobuf_INSTALL OFF CACHE BOOL "" FORCE)
-    set(gRPC_INSTALL OFF CACHE BOOL "" FORCE)
-    set(UTF8_RANGE_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
-    set(RE2_BUILD_TESTING OFF CACHE BOOL "" FORCE)
-    
+
+    # Set policies for FetchContent
+    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
+    set(CMAKE_POLICY_DEFAULT_CMP0063 NEW)
+
     # OpenSSL and zlib - use system versions (complex to build)
     find_package(OpenSSL REQUIRED)
     find_package(ZLIB REQUIRED)
-    
-    # Fetch gRPC and dependencies - use older, more stable version
+
+    # Fetch gRPC (includes protobuf and abseil)
     FetchContent_Declare(
         grpc
         GIT_REPOSITORY https://github.com/grpc/grpc
-        GIT_TAG        v1.74.1  # More stable version with better CMake support
+        GIT_TAG        v1.75.1
         GIT_SUBMODULES_RECURSE ON
     )
-    
+
     # Configure gRPC build options
     set(gRPC_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(gRPC_BUILD_CSHARP_EXT OFF CACHE BOOL "" FORCE)
@@ -93,23 +175,20 @@ else()
     set(gRPC_BUILD_GRPC_PYTHON_PLUGIN OFF CACHE BOOL "" FORCE)
     set(gRPC_BUILD_GRPC_RUBY_PLUGIN OFF CACHE BOOL "" FORCE)
     set(gRPC_BACKWARDS_COMPATIBILITY_MODE ON CACHE BOOL "" FORCE)
-    
+
     FetchContent_MakeAvailable(grpc)
 
-    # Fetch Boost - use simpler approach
+    # Fetch Boost
     FetchContent_Declare(
         boost
         URL https://github.com/boostorg/boost/releases/download/boost-1.89.0/boost-1.89.0-cmake.tar.xz
         DOWNLOAD_EXTRACT_TIMESTAMP ON
     )
-    
     set(BOOST_ENABLE_CMAKE ON CACHE BOOL "" FORCE)
     set(BOOST_INCLUDE_LIBRARIES "system;url" CACHE STRING "" FORCE)
-    set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
-    
     FetchContent_MakeAvailable(boost)
 
-    # Fetch nlohmann_json - lightweight, no CMake issues
+    # Fetch nlohmann_json
     FetchContent_Declare(
         nlohmann_json
         GIT_REPOSITORY https://github.com/nlohmann/json.git
@@ -126,28 +205,21 @@ else()
         GIT_TAG v4.3.5
         GIT_SHALLOW ON
     )
-    
     set(WITH_PERF_TOOL OFF CACHE BOOL "" FORCE)
     set(ZMQ_BUILD_TESTS OFF CACHE BOOL "" FORCE)
     set(ENABLE_CPACK OFF CACHE BOOL "" FORCE)
-    set(BUILD_STATIC ON CACHE BOOL "" FORCE)
-    set(BUILD_SHARED OFF CACHE BOOL "" FORCE)
-    
     FetchContent_MakeAvailable(libzmq)
 
-    # Fetch cppzmq (header-only, simple)
     FetchContent_Declare(
         cppzmq
         GIT_REPOSITORY https://github.com/zeromq/cppzmq.git
         GIT_TAG v4.11.0
         GIT_SHALLOW ON
     )
-    
     set(CPPZMQ_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    
     FetchContent_MakeAvailable(cppzmq)
-    
-    # Set up consistent target aliases
+
+    # Create target aliases for FetchContent
     if(NOT TARGET gRPC::grpc++)
         add_library(gRPC::grpc++ ALIAS grpc++)
     endif()
@@ -160,123 +232,94 @@ else()
     if(NOT TARGET protobuf::protoc)
         add_library(protobuf::protoc ALIAS protoc)
     endif()
-    
+
     # Boost targets
-    if(TARGET Boost::system AND NOT TARGET boost_system)
-        # Already has correct name
-    elseif(TARGET boost_system AND NOT TARGET Boost::system)
+    if(TARGET boost_system AND NOT TARGET Boost::system)
         add_library(Boost::system ALIAS boost_system)
     endif()
-    
-    if(TARGET Boost::url AND NOT TARGET boost_url)
-        # Already has correct name  
-    elseif(TARGET boost_url AND NOT TARGET Boost::url)
+    if(TARGET boost_url AND NOT TARGET Boost::url)
         add_library(Boost::url ALIAS boost_url)
     endif()
-    
-    # ZeroMQ targets - check what was actually built
+
+    # ZeroMQ target
     if(NOT TARGET ZeroMQ::ZeroMQ)
         if(TARGET libzmq-static)
             add_library(ZeroMQ::ZeroMQ ALIAS libzmq-static)
-            message(STATUS "Created ZeroMQ::ZeroMQ alias for libzmq-static")
         elseif(TARGET libzmq)
             add_library(ZeroMQ::ZeroMQ ALIAS libzmq)
-            message(STATUS "Created ZeroMQ::ZeroMQ alias for libzmq")
         elseif(TARGET zmq)
             add_library(ZeroMQ::ZeroMQ ALIAS zmq)
-            message(STATUS "Created ZeroMQ::ZeroMQ alias for zmq")
         else()
-            message(WARNING "No ZeroMQ target found - available targets will be listed")
+            message(FATAL_ERROR "No libzmq target found after FetchContent")
         endif()
     endif()
-    
-    # Set include directories for fetched libraries
+
     set(CPPZMQ_INCLUDE_DIR ${cppzmq_SOURCE_DIR})
+    set(GRPC_CPP_PLUGIN $<TARGET_FILE:grpc_cpp_plugin>)
+    set(PROTOC_EXECUTABLE $<TARGET_FILE:protobuf::protoc>)
 endif()
 
-# Generate protobuf and gRPC code
+# ---- Protobuf / gRPC codegen -------------------------------------------------
 set(PROTO_FILES "${CMAKE_CURRENT_SOURCE_DIR}/proto/flowdriver.proto")
 set(PROTO_SRC_DIR "${CMAKE_CURRENT_BINARY_DIR}")
 
-# Find gRPC plugin
-if(USE_SYSTEM_LIBS)
-    find_program(GRPC_CPP_PLUGIN grpc_cpp_plugin REQUIRED)
-else()
-    set(GRPC_CPP_PLUGIN $<TARGET_FILE:grpc_cpp_plugin>)
-endif()
-
 add_custom_command(
-    OUTPUT 
-        "${PROTO_SRC_DIR}/flowdriver.pb.cc"
-        "${PROTO_SRC_DIR}/flowdriver.pb.h"
-        "${PROTO_SRC_DIR}/flowdriver.grpc.pb.cc"
-        "${PROTO_SRC_DIR}/flowdriver.grpc.pb.h"
-    COMMAND $<TARGET_FILE:protobuf::protoc>
-        --grpc_out="${PROTO_SRC_DIR}"
-        --cpp_out="${PROTO_SRC_DIR}"
-        -I "${CMAKE_CURRENT_SOURCE_DIR}/proto"
-        --plugin=protoc-gen-grpc="${GRPC_CPP_PLUGIN}"
-        "${PROTO_FILES}"
-    DEPENDS "${PROTO_FILES}" protobuf::protoc
+  OUTPUT
+    "${PROTO_SRC_DIR}/flowdriver.pb.cc"
+    "${PROTO_SRC_DIR}/flowdriver.pb.h"
+    "${PROTO_SRC_DIR}/flowdriver.grpc.pb.cc"
+    "${PROTO_SRC_DIR}/flowdriver.grpc.pb.h"
+  COMMAND ${PROTOC_EXECUTABLE}
+    --grpc_out=${PROTO_SRC_DIR}
+    --cpp_out=${PROTO_SRC_DIR}
+    -I ${CMAKE_CURRENT_SOURCE_DIR}/proto
+    --plugin=protoc-gen-grpc=${GRPC_CPP_PLUGIN}
+    ${PROTO_FILES}
+  DEPENDS "${PROTO_FILES}"
+  COMMENT "Generating protobuf and gRPC sources"
 )
 
-# Create library for generated protobuf code
 add_library(flowdriver_proto
-    ${PROTO_SRC_DIR}/flowdriver.pb.cc
-    ${PROTO_SRC_DIR}/flowdriver.grpc.pb.cc
+  ${PROTO_SRC_DIR}/flowdriver.pb.cc
+  ${PROTO_SRC_DIR}/flowdriver.grpc.pb.cc
 )
 
 target_link_libraries(flowdriver_proto
-    PUBLIC
+  PUBLIC
     protobuf::libprotobuf
     gRPC::grpc++
     gRPC::grpc++_reflection
+    absl::base
+    absl::strings
+    absl::str_format
+    absl::cord
+    absl::time
 )
 
-# Link Abseil libraries (different target names for system vs FetchContent)
-if(USE_SYSTEM_LIBS)
-    target_link_libraries(flowdriver_proto PUBLIC
-        absl::base
-        absl::strings
-        absl::str_format
-        absl::cord
-        absl::time
-    )
-else()
-    # FetchContent gRPC includes Abseil, use the actual target names
-    target_link_libraries(flowdriver_proto PUBLIC
-        absl::base
-        absl::strings
-        absl::str_format
-        absl::cord
-        absl::time
-    )
-endif()
-
 target_include_directories(flowdriver_proto
-    PUBLIC
+  PUBLIC
     ${PROTO_SRC_DIR}
 )
 
-# Core library
+# ---- Core library ------------------------------------------------------------
 add_library(flowdriver_core STATIC
-    include/core/protocol_handler.hpp
-    include/core/rest_handler.hpp
-    include/core/websocket_handler.hpp
-    include/core/zeromq_handler.hpp
-    include/core/grpc_handler.hpp
-    include/core/types.hpp
-    include/core/auth_manager.hpp
-    src/core/rest_handler.cpp
-    src/core/protocol_handler.cpp
-    src/core/websocket_handler.cpp
-    src/core/zeromq_handler.cpp
-    src/core/grpc_handler.cpp
-    src/core/auth_manager.cpp
+  include/core/protocol_handler.hpp
+  include/core/rest_handler.hpp
+  include/core/websocket_handler.hpp
+  include/core/zeromq_handler.hpp
+  include/core/grpc_handler.hpp
+  include/core/types.hpp
+  include/core/auth_manager.hpp
+  src/core/rest_handler.cpp
+  src/core/protocol_handler.cpp
+  src/core/websocket_handler.cpp
+  src/core/zeromq_handler.cpp
+  src/core/grpc_handler.cpp
+  src/core/auth_manager.cpp
 )
 
 target_link_libraries(flowdriver_core
-    PUBLIC
+  PUBLIC
     flowdriver_proto
     Qt6::Core
     Qt6::Network
@@ -288,79 +331,51 @@ target_link_libraries(flowdriver_core
     Boost::url
     OpenSSL::SSL
     OpenSSL::Crypto
+    ZeroMQ::ZeroMQ
+    # Windows system libs for networking
+    $<$<PLATFORM_ID:Windows>:ws2_32>
+    $<$<PLATFORM_ID:Windows>:secur32>
+    $<$<PLATFORM_ID:Windows>:crypt32>
+    $<$<PLATFORM_ID:Windows>:Iphlpapi>
+    $<$<PLATFORM_ID:Windows>:Bcrypt>
+    $<$<PLATFORM_ID:Windows>:Userenv>
+    $<$<PLATFORM_ID:Windows>:Advapi32>
+    $<$<PLATFORM_ID:Windows>:Dbghelp>
 )
 
-# Link ZeroMQ
-if(USE_SYSTEM_LIBS)
-    if(TARGET ZeroMQ::ZeroMQ)
-        target_link_libraries(flowdriver_core PUBLIC ZeroMQ::ZeroMQ)
-    else()
-        target_link_libraries(flowdriver_core PUBLIC zmq)
-    endif()
-else()
-    target_link_libraries(flowdriver_core PUBLIC ZeroMQ::ZeroMQ)
-endif()
-
 target_include_directories(flowdriver_core
-    PUBLIC
+  PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${PROTO_SRC_DIR}
     ${CPPZMQ_INCLUDE_DIR}
     ${CMAKE_CURRENT_BINARY_DIR}
 )
 
-if(USE_SYSTEM_LIBS)
-    target_include_directories(flowdriver_core PUBLIC
-        ${ZeroMQ_INCLUDE_DIRS}
-        ${OPENSSL_INCLUDE_DIR}
-        ${Boost_INCLUDE_DIRS}
-        ${Qt6Core_INCLUDE_DIRS}
-        ${Qt6Quick_INCLUDE_DIRS}
-        ${Qt6Gui_INCLUDE_DIRS}
-        ${Qt6Qml_INCLUDE_DIRS}
-    )
-endif()
-
-# Add link directories if needed (system libs)
-if(USE_SYSTEM_LIBS)
-    link_directories(${ZeroMQ_LIBRARY_DIRS})
-endif()
-
-# UI Models library
+# ---- Models library -----------------------------------------------------------
 add_library(flowdriver_models STATIC
-    include/models/request_manager.hpp
-    include/models/body_model.hpp
-    include/models/headers_model.hpp
-    include/models/query_model.hpp
-    include/models/response_model.hpp
-    include/models/auth_model.hpp
+  include/models/request_manager.hpp
+  include/models/body_model.hpp
+  include/models/headers_model.hpp
+  include/models/query_model.hpp
+  include/models/response_model.hpp
+  include/models/auth_model.hpp
 
-    src/models/request_manager.cpp
-    src/models/body_model.cpp
-    src/models/headers_model.cpp
-    src/models/query_model.cpp
-    src/models/response_model.cpp
-    src/models/auth_model.cpp
-
+  src/models/request_manager.cpp
+  src/models/body_model.cpp
+  src/models/headers_model.cpp
+  src/models/query_model.cpp
+  src/models/response_model.cpp
+  src/models/auth_model.cpp
 )
 
 target_include_directories(flowdriver_models
-    PUBLIC
+  PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_BINARY_DIR}
 )
 
-if(USE_SYSTEM_LIBS)
-    target_include_directories(flowdriver_models PUBLIC
-        ${Qt6Core_INCLUDE_DIRS}
-        ${Qt6Quick_INCLUDE_DIRS}
-        ${Qt6Gui_INCLUDE_DIRS}
-        ${Qt6Qml_INCLUDE_DIRS}
-    )
-endif()
-
 target_link_libraries(flowdriver_models
-    PUBLIC
+  PUBLIC
     flowdriver_core
     flowdriver_proto
     Qt6::Core
@@ -370,28 +385,28 @@ target_link_libraries(flowdriver_models
     nlohmann_json::nlohmann_json
 )
 
-# Main executable
+# ---- Executable ---------------------------------------------------------------
 add_executable(flowdriver
-    src/main.cpp
-    qml/qml.qrc
+  src/main.cpp
+  qml/qml.qrc
 )
 
-# Place the executable under bin/ to avoid name clashes with generated dirs
 set_target_properties(flowdriver PROPERTIES
-    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+  WIN32_EXECUTABLE $<PLATFORM_ID:Windows>  # GUI app on Windows
 )
 
 target_include_directories(flowdriver
-    PRIVATE
+  PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/include
-    ${CMAKE_CURRENT_BINARY_DIR} 
+    ${CMAKE_CURRENT_BINARY_DIR}
 )
 
 target_link_libraries(flowdriver
-    PRIVATE
-    flowdriver_models  
-    flowdriver_core    
-    flowdriver_proto   
+  PRIVATE
+    flowdriver_models
+    flowdriver_core
+    flowdriver_proto
     Qt6::Core
     Qt6::Quick
     Qt6::Gui
@@ -402,64 +417,69 @@ target_link_libraries(flowdriver
     nlohmann_json::nlohmann_json
 )
 
-# Link ZeroMQ to main executable
-if(USE_SYSTEM_LIBS)
-    if(TARGET ZeroMQ::ZeroMQ)
-        target_link_libraries(flowdriver PRIVATE ZeroMQ::ZeroMQ)
-    else()
-        target_link_libraries(flowdriver PRIVATE zmq)
-    endif()
-else()
-    target_link_libraries(flowdriver PRIVATE ZeroMQ::ZeroMQ)
-endif()
-
-# QML module registration
+# ---- QML module registration --------------------------------------------------
 qt_add_qml_module(flowdriver
-    URI FlowDriver.UI
-    VERSION 1.0
-    SOURCES
-        src/main.cpp
-    QML_FILES
-        qml/main.qml
-        qml/RequestBuilder.qml
-        qml/ResponseViewer.qml
-        qml/HeadersEditor.qml
-        qml/HeaderRow.qml
-        qml/BodyEditor.qml
-        qml/QueryEditor.qml
-        qml/QueryParamRow.qml
-        qml/AuthEditor.qml
-        qml/ExportDialog.qml
-
-        qml/components/ModernButton.qml
-        qml/components/ModernCard.qml
-        qml/components/ModernInput.qml
-        qml/components/ErrorBanner.qml
-        qml/components/LoadingOverlay.qml
-
-        qml/components/SimpleAppComboBox.qml
-        qml/components/SimpleAppTextField.qml
-        qml/components/SimpleAppButton.qml
-        qml/components/qmldir
-        qml/theme/Colors.qml
-        qml/theme/Spacing.qml
-        qml/theme/Typography.qml
-
-        qml/theme/qmldir
-    RESOURCES
-        qml/icons/settings.svg
-        qml/icons/add.svg
-    IMPORT_PATH
-        ${CMAKE_CURRENT_SOURCE_DIR}/qml
-        ${CMAKE_CURRENT_SOURCE_DIR}/qml/theme
+  URI FlowDriver.UI
+  VERSION 1.0
+  SOURCES
+    src/main.cpp
+  QML_FILES
+    qml/main.qml
+    qml/RequestBuilder.qml
+    qml/ResponseViewer.qml
+    qml/HeadersEditor.qml
+    qml/HeaderRow.qml
+    qml/BodyEditor.qml
+    qml/QueryEditor.qml
+    qml/QueryParamRow.qml
+    qml/AuthEditor.qml
+    qml/ExportDialog.qml
+    qml/components/ModernButton.qml
+    qml/components/ModernCard.qml
+    qml/components/ModernInput.qml
+    qml/components/ErrorBanner.qml
+    qml/components/LoadingOverlay.qml
+    qml/components/SimpleAppComboBox.qml
+    qml/components/SimpleAppTextField.qml
+    qml/components/SimpleAppButton.qml
+    qml/components/qmldir
+    qml/theme/Colors.qml
+    qml/theme/Spacing.qml
+    qml/theme/Typography.qml
+    qml/theme/qmldir
+  RESOURCES
+    qml/icons/settings.svg
+    qml/icons/add.svg
+  IMPORT_PATH
+    ${CMAKE_CURRENT_SOURCE_DIR}/qml
+    ${CMAKE_CURRENT_SOURCE_DIR}/qml/theme
 )
 
-# Expose version to the application
+# ---- Defines / install --------------------------------------------------------
 target_compile_definitions(flowdriver PRIVATE FLOWDRIVER_VERSION="${PROJECT_VERSION}")
 
-# Install rules
 install(TARGETS flowdriver
-    BUNDLE DESTINATION .
-    LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
-    RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+  BUNDLE DESTINATION .
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
+
+# ---- Platform-specific deployment ---------------------------------------------
+if(WIN32)
+    # Copy Qt DLLs on Windows
+    add_custom_command(TARGET flowdriver POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+        $<TARGET_FILE:Qt6::Core>
+        $<TARGET_FILE_DIR:flowdriver>
+    )
+endif()
+
+if(APPLE)
+    # macOS bundle configuration
+    set_target_properties(flowdriver PROPERTIES
+        MACOSX_BUNDLE TRUE
+        MACOSX_BUNDLE_GUI_IDENTIFIER com.flowdriver.app
+        MACOSX_BUNDLE_BUNDLE_VERSION ${PROJECT_VERSION}
+        MACOSX_BUNDLE_SHORT_VERSION_STRING ${PROJECT_VERSION}
+    )
+endif()

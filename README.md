@@ -17,184 +17,189 @@ Features
 - SSL/TLS support
 - Dynamic protocol switching
 
-Build Options
--------------
+## Building from Source
 
-FlowDriver supports two build modes:
+FlowDriver supports building on **Ubuntu 24.04**, **macOS** (Intel/ARM), and **Windows 11**. We provide two build modes:
+- **System Libraries** (Default, Recommended) - Fast build using system packages (~30 seconds - 2 minutes)
+- **FetchContent** - Downloads all dependencies (~15-30 minutes first build)
 
-### Option 1: Using System Libraries (Default)
-This mode uses system-installed packages and is faster to build but requires installing dependencies.
+### Ubuntu 24.04
 
-### Option 2: Using FetchContent (Fetch Dependencies)
-This mode downloads and builds all dependencies automatically. It takes longer but requires fewer system dependencies.
-
-Prerequisites
-------------
-
-### For Qt6 (Always Required)
-Qt6 must be installed on your system as it's complex to build from source:
-
-**Ubuntu/Debian:**
+#### Prerequisites
 ```bash
-sudo apt install qt6-base-dev qt6-declarative-dev qt6-websockets-dev
+sudo apt-get update
+sudo apt-get install -y \
+  qt6-base-dev \
+  qt6-declarative-dev \
+  qt6-websockets-dev \
+  libgrpc++-dev \
+  libgrpc-dev \
+  protobuf-compiler-grpc \
+  libprotobuf-dev \
+  libabsl-dev \
+  libboost-url-dev \
+  libboost-system-dev \
+  libssl-dev \
+  libzmq3-dev \
+  libcppzmq-dev \
+  nlohmann-json3-dev \
+  build-essential \
+  cmake \
+  pkg-config \
+  git
 ```
 
-**macOS (with Homebrew):**
+#### Build
 ```bash
-brew install qt6
-```
-
-**Windows:**
-Download and install Qt6 from https://www.qt.io/download
-
-### For System Libraries Mode (USE_SYSTEM_LIBS=ON - Default)
-
-**Ubuntu/Debian:**
-```bash
-sudo apt install protobuf-compiler-grpc \
-                 libgrpc-dev \
-                 libgrpc++-dev \
-                 libprotobuf-dev \
-                 protobuf-compiler \
-                 libprotoc-dev \
-                 libabsl-dev \
-                 libboost-url-dev \
-                 libboost-system-dev \
-                 libboost-beast-dev \
-                 libssl-dev \
-                 libzmq3-dev \
-                 libcppzmq-dev \
-                 nlohmann-json3-dev \
-                 build-essential \
-                 cmake \
-                 autoconf \
-                 libtool \
-                 pkg-config \
-                 git
-```
-
-**macOS (with Homebrew):**
-```bash
-brew install grpc protobuf abseil boost openssl zeromq cppzmq nlohmann-json cmake git
-```
-
-### For FetchContent Mode (USE_SYSTEM_LIBS=OFF)
-
-Only these minimal dependencies are required:
-
-**Ubuntu/Debian:**
-```bash
-sudo apt install build-essential cmake git libssl-dev pkg-config
-```
-
-**macOS (with Homebrew):**
-```bash
-brew install cmake git openssl
-```
-
-Building
---------
-
-### Method 1: Using System Libraries (Recommended for faster builds)
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/yourusername/flowdriver.git
-   cd flowdriver
-   ```
-
-2. Create build directory:
-   ```bash
-   mkdir build
-   cd build
-   ```
-
-3. Configure and build:
-   ```bash
-   cmake ..
-   make -j$(nproc)
-   ```
-
-### Method 2: Using FetchContent (Self-contained, slower build)
-
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/yourusername/flowdriver.git
-   cd flowdriver
-   ```
-
-2. Create build directory:
-   ```bash
-   mkdir build
-   cd build
-   ```
-
-3. Configure with FetchContent and build:
-   ```bash
-   cmake -DUSE_SYSTEM_LIBS=OFF ..
-   make -j$(nproc)
-   ```
-
-### Build Configuration Options
-
-- `USE_SYSTEM_LIBS=ON` (default): Use system-installed libraries
-- `USE_SYSTEM_LIBS=OFF`: Download and build dependencies using FetchContent
-- `CMAKE_BUILD_TYPE=Release`: Build optimized release version
-- `CMAKE_BUILD_TYPE=Debug`: Build debug version with debug symbols
-
-Example with custom options:
-```bash
-cmake -DUSE_SYSTEM_LIBS=OFF -DCMAKE_BUILD_TYPE=Release ..
-```
-
-Running
--------
-After building, the executable will be located in `build/bin/flowdriver`:
-
-```bash
+git clone https://github.com/misha-armatura/flowdriver.git
+cd flowdriver
+mkdir build && cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release
+make -j$(nproc)
 ./bin/flowdriver
 ```
 
-Build Time Expectations
-----------------------
-- **System Libraries Mode**: ~2-5 minutes (depending on system)
-- **FetchContent Mode**: ~15-30 minutes (first build), ~2-5 minutes (subsequent builds)
+**Build time:** ~30 seconds - 2 minutes
 
-The FetchContent mode will download and build:
-- gRPC and Protocol Buffers (~10-15 minutes)
-- Boost libraries (~3-5 minutes)
-- ZeroMQ and cppzmq (~2-3 minutes)
-- nlohmann_json (~1 minute)
+---
 
-Troubleshooting
---------------
+### macOS (Homebrew)
 
-### Common Issues with System Libraries Mode:
-- **gRPC not found**: Ensure gRPC is installed with development headers
-- **Abseil not found**: Install libabsl-dev or use FetchContent mode
-- **ZeroMQ not found**: Install libzmq3-dev and libcppzmq-dev
+Works on both Intel and Apple Silicon.
 
-### Common Issues with FetchContent Mode:
-- **Long build times**: This is expected for the first build (~15-30 minutes)
-- **Network issues**: Ensure internet connection for downloading dependencies
-- **Disk space**: FetchContent mode requires more disk space (~2GB)
-- **gRPC dependency conflicts**: Complex Abseil export target issues with newer gRPC versions
-- **Ubuntu 24**: May have specific issues with gRPC v1.60+, fixed in updated CMake
+#### Prerequisites
+```bash
+brew install qt6 grpc protobuf boost zeromq nlohmann-json
+```
 
-### Solutions:
-1. **Switch build modes**: If system libraries cause issues, try FetchContent mode and vice versa
-2. **Clean build**: Remove build directory and rebuild completely
-   ```bash
-   rm -rf build && mkdir build && cd build
+#### Build
+```bash
+git clone https://github.com/misha-armatura/flowdriver.git
+cd flowdriver
+mkdir build && cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release
+make -j$(sysctl -n hw.ncpu)
+# On macOS, app bundle is created
+open bin/flowdriver.app
+```
+
+**Build time:** ~30 seconds on Apple Silicon, ~1-2 minutes on Intel
+
+---
+
+### Windows 11
+
+#### Prerequisites
+
+1. **Install Visual Studio 2022** with "Desktop development with C++" workload
+2. **Install Qt 6** from https://www.qt.io/download-qt-installer
+   - Select MSVC 2019 64-bit component
+   - Add Qt bin directory to PATH (e.g., `C:\Qt\6.7.0\msvc2019_64\bin`)
+3. **Install vcpkg**:
+   ```powershell
+   git clone https://github.com/Microsoft/vcpkg.git C:\vcpkg
+   cd C:\vcpkg
+   .\bootstrap-vcpkg.bat
    ```
-3. **Check Qt6 installation**: Ensure Qt6 is properly installed and in PATH
-4. **For Ubuntu 24 FetchContent issues**: The CMake has been updated to use gRPC v1.54.3 which has better CMake support
-5. **Install system dependencies**: If FetchContent fails, install system packages instead:
+
+#### Install Dependencies
+```powershell
+C:\vcpkg\vcpkg install grpc:x64-windows protobuf:x64-windows boost-url:x64-windows zeromq:x64-windows cppzmq:x64-windows nlohmann-json:x64-windows abseil:x64-windows
+```
+
+#### Build
+```powershell
+git clone https://github.com/misha-armatura/flowdriver.git
+cd flowdriver
+mkdir build
+cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
+cmake --build . --config Release --parallel
+# Run
+.\bin\Release\flowdriver.exe
+```
+
+**Build time:** ~5-10 minutes
+
+---
+
+### Alternative: FetchContent Mode (All Platforms)
+
+If you cannot install system dependencies, use FetchContent mode to download and build everything:
+
+```bash
+# Requires only: Qt6, OpenSSL, CMake, Git
+cmake .. -DUSE_SYSTEM_LIBS=OFF -DCMAKE_BUILD_TYPE=Release
+make -j$(nproc)  # or cmake --build . --parallel on Windows
+```
+
+**Warning:** First build takes 15-30 minutes and ~2GB disk space.
+
+---
+
+### Build Configuration Options
+
+- `USE_SYSTEM_LIBS=ON` (default) - Use system-installed libraries
+- `USE_SYSTEM_LIBS=OFF` - Download all dependencies via FetchContent
+- `CMAKE_BUILD_TYPE=Release` - Optimized release build
+- `CMAKE_BUILD_TYPE=Debug` - Debug build with symbols
+
+---
+
+## Downloading Pre-built Binaries
+
+Pre-built binaries are available on the [Releases](https://github.com/misha-armatura/flowdriver/releases) page:
+
+- **Linux:** `flowdriver-linux-x86_64.tar.gz`
+- **macOS:** `flowdriver-macos-arm64.dmg` (Apple Silicon)
+- **Windows:** `flowdriver-windows-x64.zip`
+
+Extract and run the executable for your platform.
+
+---
+
+## Creating Releases
+
+To create a new release with binaries for all platforms:
+
+1. Create and push a version tag:
    ```bash
-   # Ubuntu/Debian - install gRPC and dependencies
-   sudo apt install libgrpc++-dev libgrpc-dev protobuf-compiler-grpc
-   cmake -DUSE_SYSTEM_LIBS=ON ..
+   git tag v0.9.0
+   git push origin v0.9.0
    ```
+
+2. GitHub Actions will automatically:
+   - Build on Ubuntu 24.04, macOS (Apple Silicon), and Windows 11
+   - Run tests
+   - Package binaries
+   - Create a GitHub Release with all artifacts
+
+3. Binaries will be available at: `https://github.com/misha-armatura/flowdriver/releases/tag/v0.9.0`
+
+---
+
+## Troubleshooting
+
+### Ubuntu Issues
+- **Qt6 not found:** Ensure you're on Ubuntu 24.04+ (earlier versions have Qt5)
+- **gRPC not found:** `sudo apt install libgrpc++-dev libgrpc-dev protobuf-compiler-grpc`
+
+### macOS Issues
+- **Homebrew packages not found:** Run `brew doctor` and fix any issues
+- **Architecture mismatch:** Homebrew defaults to ARM on Apple Silicon, use Rosetta if needed
+
+### Windows Issues
+- **Qt not found:** Add Qt bin directory to PATH or use `-DCMAKE_PREFIX_PATH=C:/Qt/6.7.0/msvc2019_64`
+- **vcpkg packages not found:** Ensure you used `-DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake`
+- **MSVC not found:** Install Visual Studio 2022 with C++ workload
+
+### Clean Build
+If you encounter persistent issues:
+```bash
+rm -rf build && mkdir build && cd build
+cmake .. -DCMAKE_BUILD_TYPE=Release
+make -j$(nproc)
+```
 
 Usage
 -----
