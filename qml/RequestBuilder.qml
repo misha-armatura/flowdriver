@@ -111,7 +111,6 @@ Rectangle {
             SimpleAppTextField {
                 id: urlField
                 Layout.fillWidth: true
-                Layout.alignment: Qt.AlignBottom
                 visible: protocolCombo.currentIndex !== 1  // not grpc
                 label: "URL"
                 emoji: "🌐"
@@ -124,17 +123,17 @@ Rectangle {
                     }
                 }
                 
-                onXChanged: console.log("URLField X changed to:", x, "parent rotation:", parent.rotation)
-                onYChanged: console.log("URLField Y changed to:", y, "parent rotation:", parent.rotation)
-                onRotationChanged: console.log("URLField ROTATION changed to:", rotation)
+                // onXChanged: console.log("URLField X changed to:", x, "parent rotation:", parent.rotation)
+                // onYChanged: console.log("URLField Y changed to:", y, "parent rotation:", parent.rotation)
+                // onRotationChanged: console.log("URLField ROTATION changed to:", rotation)
                 
                 Timer {
                     interval: 1000
                     repeat: true
                     running: true
                     onTriggered: {
-                        console.log("URLField position check - x:", urlField.x, "y:", urlField.y, "rotation:", urlField.rotation)
-                        console.log("ProtocolRow rotation:", protocolRow.rotation)
+                        //console.log("URLField position check - x:", urlField.x, "y:", urlField.y, "rotation:", urlField.rotation)
+                        //console.log("ProtocolRow rotation:", protocolRow.rotation)
                     }
                 }
             }
@@ -152,7 +151,7 @@ Rectangle {
             }
             SimpleAppButton {
                 Layout.preferredWidth: 120
-                Layout.alignment: Qt.AlignBottom
+                Layout.topMargin: 22  // Align with input field (label height + spacing)
                 visible: protocolCombo.currentIndex === 1  // grpc
                 text: "Browse"
                 emoji: "📁"
@@ -160,14 +159,10 @@ Rectangle {
                 onClicked: protoFileDialog.open()
             }
 
-            // Connect/Send button - aligned to the bottom
+            // Connect/Send button
             SimpleAppButton {
                 Layout.preferredWidth: 140
-                Layout.alignment: Qt.AlignBottom
-                // Layout.topMargin: 10
-                // implicitHeight: methodCombo.implicitHeight - 20
-                // anchors.top: parent.top
-                // anchors.bottom: parent.top
+                Layout.topMargin: 22  // Align with input field (label height + spacing)
                 text: {
                     if (requestManager.isConnected) return "Disconnect"
                     if (isWSorZMQ) return "Connect"
@@ -322,6 +317,7 @@ Rectangle {
                     emoji: "🛠️"
                     model: requestManager.availableGrpcServices
                     enabled: model.length > 0
+                    placeholderText: model.length === 0 ? "Load .proto file first" : "Select service..."
                     
                     Component.onCompleted: {
                         if (model.length > 0) {
@@ -344,6 +340,7 @@ Rectangle {
                     emoji: "⚙️"
                     model: requestManager.currentGrpcMethods
                     enabled: serviceCombo.currentIndex >= 0 && model.length > 0
+                    placeholderText: serviceCombo.currentIndex < 0 ? "Select service first" : "Select method..."
                     onActivated: function(index) {
                         if (model[index]) {
                             requestManager.setGrpcMethod(model[index])
@@ -450,23 +447,27 @@ Rectangle {
             }
 
             // SSL credentials (PEM) — optional
-            ColumnLayout {
+            GridLayout {
                 Layout.fillWidth: true
                 visible: sslCheckbox.checked
-                spacing: Spacing.sm
+                columns: 2
+                rowSpacing: Spacing.sm
+                columnSpacing: Spacing.md
                 
                 Text {
+                    Layout.columnSpan: 2
                     text: "🔒 SSL/TLS Certificates"
                     font.pixelSize: 16
                     font.weight: Font.Medium
                     color: Colors.backgroundText
                 }
-                
-                // Root CA
+
+                // Root CA - takes full width
                 ColumnLayout {
+                    Layout.columnSpan: 2
                     Layout.fillWidth: true
                     spacing: Spacing.xs
-                    
+
                     Text {
                         text: "Root CA (PEM):"
                         font.pixelSize: 12
@@ -474,7 +475,7 @@ Rectangle {
                     }
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 80
+                        Layout.preferredHeight: 140
                         color: Colors.inputBackground
                         border.width: 1
                         border.color: rootCertPem.activeFocus ? Colors.inputBorderFocused : Colors.inputBorder
@@ -509,7 +510,7 @@ Rectangle {
                     }
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 80
+                        Layout.preferredHeight: 140
                         color: Colors.inputBackground
                         border.width: 1
                         border.color: clientCertPem.activeFocus ? Colors.inputBorderFocused : Colors.inputBorder
@@ -544,7 +545,7 @@ Rectangle {
                     }
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 80
+                        Layout.preferredHeight: 140
                         color: Colors.inputBackground
                         border.width: 1
                         border.color: clientKeyPem.activeFocus ? Colors.inputBorderFocused : Colors.inputBorder
@@ -568,6 +569,7 @@ Rectangle {
                 }
                 
                 SimpleAppButton {
+                    Layout.columnSpan: 2
                     Layout.preferredWidth: 200
                     text: "Apply SSL Credentials"
                     emoji: "🔒"
@@ -653,11 +655,12 @@ Rectangle {
                     SimpleAppComboBox {
                         id: exportFormatCombo
                         Layout.preferredWidth: 140
-                        label: "Format"
+                        Layout.alignment: Qt.AlignVCenter
+                        // No label - inline with Export button
                         emoji: "📄"
                         model: ["JSON", "CSV", "PDF", "HTML"]
                     }
-                    
+
                     SimpleAppButton {
                         Layout.preferredWidth: 100
                         Layout.alignment: Qt.AlignVCenter
@@ -930,6 +933,7 @@ Rectangle {
                         text: "Clear"
                         emoji: "🗑️"
                         variant: SimpleAppButton.Variant.Secondary
+                        visible: messagesModel.count > 0
                         onClicked: messagesModel.clear()
                     }
                 }
@@ -1056,13 +1060,15 @@ Rectangle {
                                 emoji: "💬"
                                 placeholderText: "Enter your message here..."
                                 visible: protocolCombo.currentIndex !== 1
+                                multiline: false
+                                // Single line for compact layout
                                 onAccepted: sendButton.clicked()
                             }
 
                             SimpleAppButton {
                                 id: sendButton
                                 Layout.preferredWidth: 100
-                                Layout.alignment: Qt.AlignVCenter
+                                Layout.topMargin: 22  // Align with input field (label height + spacing)
                                 text: "Send"
                                 emoji: "📤"
                                 variant: SimpleAppButton.Variant.Primary

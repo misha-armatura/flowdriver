@@ -191,18 +191,71 @@ Rectangle {
             id: responseTabBar
             Layout.fillWidth: true
             visible: hasResponse
-            
-            TabButton { 
+
+            background: Rectangle {
+                color: Colors.surfaceVariant
+                radius: Spacing.radiusSm
+            }
+
+            TabButton {
                 text: "Response Body"
                 font.pixelSize: 12
+                font.weight: responseTabBar.currentIndex === 0 ? Font.Bold : Font.Normal
+
+                background: Rectangle {
+                    color: responseTabBar.currentIndex === 0 ? Colors.primary : "transparent"
+                    radius: Spacing.radiusSm
+                    border.width: responseTabBar.currentIndex === 0 ? 0 : 1
+                    border.color: Colors.inputBorder
+                }
+
+                contentItem: Text {
+                    text: parent.text
+                    font: parent.font
+                    color: responseTabBar.currentIndex === 0 ? Colors.primaryText : Colors.backgroundText
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
             }
-            TabButton { 
+            TabButton {
                 text: `Headers (${getHeaderCount()})`
                 font.pixelSize: 12
+                font.weight: responseTabBar.currentIndex === 1 ? Font.Bold : Font.Normal
+
+                background: Rectangle {
+                    color: responseTabBar.currentIndex === 1 ? Colors.primary : "transparent"
+                    radius: Spacing.radiusSm
+                    border.width: responseTabBar.currentIndex === 1 ? 0 : 1
+                    border.color: Colors.inputBorder
+                }
+
+                contentItem: Text {
+                    text: parent.text
+                    font: parent.font
+                    color: responseTabBar.currentIndex === 1 ? Colors.primaryText : Colors.backgroundText
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
             }
-            TabButton { 
+            TabButton {
                 text: "Raw"
                 font.pixelSize: 12
+                font.weight: responseTabBar.currentIndex === 2 ? Font.Bold : Font.Normal
+
+                background: Rectangle {
+                    color: responseTabBar.currentIndex === 2 ? Colors.primary : "transparent"
+                    radius: Spacing.radiusSm
+                    border.width: responseTabBar.currentIndex === 2 ? 0 : 1
+                    border.color: Colors.inputBorder
+                }
+
+                contentItem: Text {
+                    text: parent.text
+                    font: parent.font
+                    color: responseTabBar.currentIndex === 2 ? Colors.primaryText : Colors.backgroundText
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
             }
         }
 

@@ -13,6 +13,9 @@ Item {
     property bool required: false
     property alias readOnly: textField.readOnly
     property bool clearable: false
+    property alias echoMode: textField.echoMode
+    property bool multiline: false
+    property int minimumHeight: 44
     
     // Signals
     signal accepted()
@@ -21,7 +24,7 @@ Item {
     
     // Layout
     implicitWidth: 250
-    implicitHeight: label !== "" ? 70 : 44
+    implicitHeight: label !== "" ? (multiline ? minimumHeight + 26 : 70) : (multiline ? minimumHeight : 44)
     
     // States
     property bool focused: textField.activeFocus
@@ -50,7 +53,7 @@ Item {
         anchors.top: label !== "" ? labelText.bottom : parent.top
         anchors.topMargin: label !== "" ? 4 : 0
         width: parent.width
-        height: 44
+        height: multiline ? minimumHeight : 44
         radius: Spacing.radiusMd
         color: Colors.inputBackground
         border.width: focused ? 2 : 1
@@ -76,15 +79,19 @@ Item {
             visible: emoji !== "" && label === "" // Only show if no label
         }
         
-        // Text field
+        // Text field - single or multi-line
         TextField {
             id: textField
             anchors.left: (emoji !== "" && label === "") ? leadingEmoji.right : parent.left
             anchors.right: clearButton.left
-            anchors.verticalCenter: parent.verticalCenter
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
             anchors.leftMargin: (emoji !== "" && label === "") ? 8 : 16
             anchors.rightMargin: 8
-            
+            anchors.topMargin: multiline ? 12 : 0
+            anchors.bottomMargin: multiline ? 12 : 0
+            verticalAlignment: multiline ? TextInput.AlignTop : TextInput.AlignVCenter
+
             font.pixelSize: 14
             font.family: "Inter"
             color: Colors.inputText
@@ -92,10 +99,11 @@ Item {
             selectByMouse: true
             selectionColor: Colors.inputBorderFocused
             selectedTextColor: Colors.primaryText
-            
+            wrapMode: multiline ? TextInput.Wrap : TextInput.NoWrap
+
             background: null // Remove default background
-            
-            onAccepted: root.accepted()
+
+            onAccepted: if (!multiline) root.accepted()
             onEditingFinished: root.editingFinished()
         }
         

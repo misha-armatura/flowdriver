@@ -18,7 +18,7 @@ QtObject {
     
     // Component-specific spacing
     property int componentPadding: md      // 16px
-    property int sectionSpacing: lg        // 24px
+    property int sectionSpacing: md        // 16px (reduced from 24px for less vertical space)
     property int pageMargin: xl            // 32px
     
     // Button spacing

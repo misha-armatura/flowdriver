@@ -124,7 +124,7 @@ Button {
             Text {
                 text: root.text
                 font.pixelSize: 14
-                font.weight: Font.Medium
+                font.weight: variant === SimpleAppButton.Variant.Primary ? Font.Bold : Font.Medium
                 font.family: "Inter"
                 color: getTextColor()
                 visible: !loading

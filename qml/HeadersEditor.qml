@@ -53,7 +53,7 @@ Rectangle {
             
             Text {
                 anchors.centerIn: parent
-                text: "No headers added yet.\nClick 'Add Header' to get started."
+                text: "Click 'Add Header' to add request headers"
                 color: Colors.surfaceVariantText
                 font.pixelSize: 14
                 horizontalAlignment: Text.AlignHCenter

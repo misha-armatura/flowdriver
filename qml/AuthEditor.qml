@@ -11,10 +11,14 @@ Rectangle {
 
     property AuthModel model: null
 
-    ColumnLayout {
+    ScrollView {
         anchors.fill: parent
         anchors.margins: Spacing.md
-        spacing: Spacing.md
+        contentWidth: availableWidth
+
+        ColumnLayout {
+            width: parent.width
+            spacing: Spacing.md
 
         // Auth type selection
         SimpleAppComboBox {
@@ -58,6 +62,7 @@ Rectangle {
                     emoji: "🔒"
                     placeholderText: "Enter password"
                     text: root.model ? root.model.password : ""
+                    echoMode: TextInput.Password
                     onTextChanged: if (root.model) root.model.password = text
                 }
             }
@@ -110,5 +115,6 @@ Rectangle {
                 }
             }
         }
+        }
     }
-} 
+}

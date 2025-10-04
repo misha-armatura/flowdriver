@@ -11,6 +11,7 @@ Item {
     property string label: ""
     property string emoji: ""
     property bool required: false
+    property string placeholderText: ""
     
     // Signals
     signal activated(int index)
@@ -65,16 +66,16 @@ Item {
         }
         
         contentItem: Item {
-            // Selected text
+            // Selected text or placeholder
             Text {
                 anchors.left: parent.left
                 anchors.leftMargin: 16
                 anchors.right: dropdownIcon.left
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: comboBox.displayText
+                text: (comboBox.currentIndex < 0 && root.placeholderText !== "") ? root.placeholderText : comboBox.displayText
                 font.pixelSize: 14
-                color: Colors.backgroundText
+                color: (comboBox.currentIndex < 0 && root.placeholderText !== "") ? Colors.surfaceVariantText : Colors.backgroundText
                 elide: Text.ElideRight
             }
             

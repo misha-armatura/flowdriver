@@ -36,6 +36,7 @@ sudo apt-get install -y \
   libgrpc-dev \
   protobuf-compiler-grpc \
   libprotobuf-dev \
+  libprotoc-dev \
   libabsl-dev \
   libboost-url-dev \
   libboost-system-dev \

@@ -311,15 +311,17 @@ void RequestManager::connectWebSocket(const QString& url) {
         emit errorOccurred("WebSocket handler not initialized");
         return;
     }
-    
+
+    // Auto-prepend ws:// if no protocol specified
+    QString finalUrl = url;
     if (!url.startsWith("ws://") && !url.startsWith("wss://")) {
-        emit errorOccurred("WebSocket URL must start with ws:// or wss://");
-        return;
+        finalUrl = "ws://" + url;
+        std::cout << "No protocol specified, using: " << finalUrl.toStdString() << std::endl;
     }
-    
+
     try {
         RequestConfig config;
-        config.url = std::string(url.toUtf8().constData());
+        config.url = std::string(finalUrl.toUtf8().constData());
         
         if (m_authModel) {
             auto authHeaders = m_authModel->getAuthHeaders();

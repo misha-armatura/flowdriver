@@ -67,12 +67,17 @@ void WebSocketHandler::connect(const RequestConfig& config) {
                 throw Error(ErrorCode::INVALID_CONFIG, "Invalid host in WebSocket URL");
             }
 
-            std::string port = parsed_url.has_port() ? 
-                std::string(parsed_url.port()) : 
+            std::string port = parsed_url.has_port() ?
+                std::string(parsed_url.port()) :
                 (is_secure ? "443" : "80");
+
+            // Build target with path and query
             std::string target = std::string(parsed_url.path());
             if (target.empty()) {
                 target = "/";
+            }
+            if (parsed_url.has_query()) {
+                target += "?" + std::string(parsed_url.query());
             }
 
             auto const results = m_resolver.resolve(host, port);

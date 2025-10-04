@@ -27,6 +27,7 @@ jobs:
           libgrpc-dev \
           protobuf-compiler-grpc \
           libprotobuf-dev \
+          libprotoc-dev \
           libabsl-dev \
           libboost-url-dev \
           libboost-system-dev \
@@ -93,6 +94,8 @@ jobs:
         cd build/bin
         # Create app bundle with dependencies
         macdeployqt flowdriver.app -qmldir=../../qml
+        # Ad-hoc sign to avoid "damaged" error
+        codesign --force --deep --sign - flowdriver.app
         # Create DMG
         hdiutil create -volname "FlowDriver" -srcfolder flowdriver.app -ov -format UDZO flowdriver-macos-arm64.dmg
 
@@ -122,9 +125,17 @@ jobs:
         .\bootstrap-vcpkg.bat
         .\vcpkg integrate install
 
+    - name: Cache vcpkg packages
+      uses: actions/cache@v4
+      with:
+        path: C:\vcpkg\installed
+        key: vcpkg-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt') }}
+        restore-keys: |
+          vcpkg-${{ runner.os }}-
+
     - name: Install dependencies via vcpkg
       run: |
-        C:\vcpkg\vcpkg install grpc:x64-windows protobuf:x64-windows boost-url:x64-windows zeromq:x64-windows cppzmq:x64-windows nlohmann-json:x64-windows abseil:x64-windows
+        C:\vcpkg\vcpkg install grpc:x64-windows protobuf:x64-windows boost-url:x64-windows zeromq:x64-windows cppzmq:x64-windows nlohmann-json:x64-windows abseil:x64-windows --recurse
 
     - name: Configure CMake
       run: |

@@ -3,6 +3,8 @@
 *.user
 build/*
 cmake/*
+CLAUDE*
+
 
 # Compiled Object files
 *.slo
