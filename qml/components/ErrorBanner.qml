@@ -1,130 +1,140 @@
 import QtQuick
 import QtQuick.Controls
+import Qt5Compat.GraphicalEffects
 import "../theme"
 
-Rectangle {
+Item {
     id: errorBanner
-    
+
     property bool isVisible: false
     property string message: ""
-    property string title: "Error"
+    property string title: ""
     property int severity: ErrorBanner.Severity.Error
     property bool dismissible: true
-    property int autoHideDelay: 0 // 0 = no auto hide
-    
+    property int autoHideDelay: 4000 // 4 seconds default
+
     enum Severity {
         Info,
         Warning,
         Error,
         Success
     }
-    
-    implicitHeight: isVisible ? (contentColumn.implicitHeight + Spacing.xl) : 0
-    visible: isVisible
-    radius: Spacing.radiusMd
-    
-    // Background color based on severity
-    color: getSeverityColor()
-    border.width: 1
-    border.color: getSeverityBorderColor()
-    
-    // Smooth height animation
-    Behavior on implicitHeight {
-        NumberAnimation {
-            duration: Spacing.animationMedium
-            easing.type: Easing.OutCubic
+
+    anchors.fill: parent
+    z: 9999  // Float above everything
+
+    // Toast notification
+    Rectangle {
+        id: toast
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: isVisible ? 16 : -height - 20
+        width: Math.min(parent.width - 32, 400)
+        height: contentColumn.implicitHeight + 24
+        radius: Spacing.radiusMd
+        visible: isVisible
+
+        // Background color based on severity
+        color: getSeverityColor()
+        border.width: 1
+        border.color: getSeverityBorderColor()
+
+        // Shadow
+        layer.enabled: true
+        layer.effect: DropShadow {
+            horizontalOffset: 0
+            verticalOffset: 4
+            radius: 12
+            samples: 25
+            color: "#40000000"
         }
-    }
-    
-    // Slide in animation
-    transform: Translate {
-        y: isVisible ? 0 : -errorBanner.height
+
+        // Slide animation
         Behavior on y {
             NumberAnimation {
-                duration: Spacing.animationMedium
+                duration: 300
                 easing.type: Easing.OutCubic
             }
         }
+
+        // Content
+        Column {
+            id: contentColumn
+            anchors {
+                left: parent.left
+                right: dismissible ? closeButton.left : parent.right
+                top: parent.top
+                margins: 12
+            }
+            spacing: Spacing.xs
+
+            // Title
+            Text {
+                text: title
+                font.pixelSize: 14
+                font.weight: Font.Medium
+                font.family: "Inter"
+                color: getSeverityTextColor()
+                visible: title !== ""
+            }
+
+            // Message
+            Text {
+                text: message
+                font.pixelSize: 14
+                font.family: "Inter"
+                color: getSeverityTextColor()
+                wrapMode: Text.Wrap
+                width: parent.width
+            }
+        }
+
+        // Close button
+        Button {
+            id: closeButton
+            anchors {
+                right: parent.right
+                top: parent.top
+                margins: Spacing.sm
+            }
+            width: Spacing.iconMd
+            height: Spacing.iconMd
+            visible: dismissible
+
+            background: Rectangle {
+                color: "transparent"
+                radius: Spacing.radiusSm
+
+                Rectangle {
+                    anchors.fill: parent
+                    color: getSeverityTextColor()
+                    opacity: parent.parent.hovered ? 0.1 : 0
+                    radius: parent.radius
+
+                    Behavior on opacity {
+                        NumberAnimation { duration: Spacing.animationFast }
+                    }
+                }
+            }
+
+            contentItem: Text {
+                text: "×"
+                font.pixelSize: 18
+                font.weight: Font.Bold
+                color: getSeverityTextColor()
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+
+            onClicked: hide()
+        }
     }
-    
+
     // Auto-hide timer
     Timer {
         id: autoHideTimer
         interval: autoHideDelay
         repeat: false
         onTriggered: hide()
-    }
-    
-    // Content
-    Column {
-        id: contentColumn
-        anchors {
-            left: parent.left
-            right: dismissible ? closeButton.left : parent.right
-            top: parent.top
-            margins: Spacing.md
-        }
-        spacing: Spacing.xs
-        
-        // Title
-        Text {
-            text: title
-            font.pixelSize: 14
-            font.weight: Font.Medium
-            font.family: "Inter"
-            color: getSeverityTextColor()
-            visible: title !== ""
-        }
-        
-        // Message
-        Text {
-            text: message
-            font.pixelSize: 14
-            font.family: "Inter"
-            color: getSeverityTextColor()
-            wrapMode: Text.Wrap
-            width: parent.width
-        }
-    }
-    
-    // Close button
-    Button {
-        id: closeButton
-        anchors {
-            right: parent.right
-            top: parent.top
-            margins: Spacing.sm
-        }
-        width: Spacing.iconMd
-        height: Spacing.iconMd
-        visible: dismissible
-        
-        background: Rectangle {
-            color: "transparent"
-            radius: Spacing.radiusSm
-            
-            Rectangle {
-                anchors.fill: parent
-                color: getSeverityTextColor()
-                opacity: parent.parent.hovered ? 0.1 : 0
-                radius: parent.radius
-                
-                Behavior on opacity {
-                    NumberAnimation { duration: Spacing.animationFast }
-                }
-            }
-        }
-        
-        contentItem: Text {
-            text: "×"
-            font.pixelSize: 18
-            font.weight: Font.Bold
-            color: getSeverityTextColor()
-            horizontalAlignment: Text.AlignHCenter
-            verticalAlignment: Text.AlignVCenter
-        }
-        
-        onClicked: hide()
     }
     
     // Utility functions

@@ -107,16 +107,16 @@ ApplicationWindow {
     RequestManager {
         id: requestManager
         authModel: authModel
-        
+
         onResponseReceived: function(result) {
             responseModel.updateResponse(result)
         }
-        
+
+        // Error handling moved to RequestBuilder.qml to avoid duplicate notifications
         onErrorOccurred: function(error) {
-            appErrorBanner.showError(error)
             console.error("Request error:", error)
         }
-        
+
         Component.onCompleted: {
             console.log("RequestManager initialized")
         }

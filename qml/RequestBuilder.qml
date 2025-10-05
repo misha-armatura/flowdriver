@@ -55,15 +55,7 @@ Rectangle {
         anchors.fill: parent
         anchors.margins: Spacing.lg
         spacing: Spacing.lg
-        
-        // Error banner
-        ErrorBanner {
-            id: errorBanner
-            Layout.fillWidth: true
-            autoHideDelay: 5000
-            z: 1000
-        }
-        
+
         // Protocol selection row
         RowLayout {
             id: protocolRow
@@ -81,74 +73,99 @@ Rectangle {
                 //rotation = 0
             }
             
-            SimpleAppComboBox {
-                id: protocolCombo
+            ColumnLayout {
                 Layout.preferredWidth: 200
-                Layout.alignment: Qt.AlignBottom
-                label: "Protocol"
-                emoji: "🔗"
-                model: ["🌐 REST", "⚡ gRPC", "🔌 WebSocket", "📡 ZeroMQ"]
-                currentIndex: 0
-                
-                onXChanged: console.log("ProtocolCombo X changed to:", x)
-                onYChanged: console.log("ProtocolCombo Y changed to:", y)
+                spacing: 4
 
-                onActivated: function(index) {
-                    requestManager.currentProtocol = ["REST", "gRPC", "WebSocket", "ZeroMQ"][index]
+                Text {
+                    text: "🔗 Protocol"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    color: Colors.surfaceVariantText
+                    leftPadding: 4
                 }
-            }
 
-            SimpleAppComboBox {
-                id: methodCombo
-                Layout.preferredWidth: 180
-                Layout.alignment: Qt.AlignBottom
-                label: "Method"
-                emoji: "📝"
-                model: ["📥 GET", "📤 POST", "✏️ PUT", "🗑️ DELETE", "🔧 PATCH"]
-                visible: protocolCombo.currentIndex === 0  // REST
-            }
-
-            SimpleAppTextField {
-                id: urlField
-                Layout.fillWidth: true
-                visible: protocolCombo.currentIndex !== 1  // not grpc
-                label: "URL"
-                emoji: "🌐"
-                clearable: true
-                placeholderText: {
-                    switch(protocolCombo.currentIndex) {
-                        case 2: return "ws://localhost:8080 or wss://example.com"  // Websocket
-                        case 3: return "tcp://127.0.0.1:5555"  // zeromq
-                        default: return "https://api.example.com"  // REST
+                SimpleAppComboBox {
+                    id: protocolCombo
+                    Layout.fillWidth: true
+                    model: ["🌐 REST", "⚡ gRPC", "🔌 WebSocket", "📡 ZeroMQ"]
+                    currentIndex: 0
+                    onActivated: function(index) {
+                        requestManager.currentProtocol = ["REST", "gRPC", "WebSocket", "ZeroMQ"][index]
                     }
                 }
-                
-                // onXChanged: console.log("URLField X changed to:", x, "parent rotation:", parent.rotation)
-                // onYChanged: console.log("URLField Y changed to:", y, "parent rotation:", parent.rotation)
-                // onRotationChanged: console.log("URLField ROTATION changed to:", rotation)
-                
-                Timer {
-                    interval: 1000
-                    repeat: true
-                    running: true
-                    onTriggered: {
-                        //console.log("URLField position check - x:", urlField.x, "y:", urlField.y, "rotation:", urlField.rotation)
-                        //console.log("ProtocolRow rotation:", protocolRow.rotation)
+            }
+
+            ColumnLayout {
+                Layout.preferredWidth: 180
+                spacing: 4
+                visible: protocolCombo.currentIndex === 0  // REST
+
+                Text {
+                    text: "📝 Method"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    color: Colors.surfaceVariantText
+                    leftPadding: 4
+                }
+
+                SimpleAppComboBox {
+                    id: methodCombo
+                    Layout.fillWidth: true
+                    model: ["📥 GET", "📤 POST", "✏️ PUT", "🗑️ DELETE", "🔧 PATCH"]
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                visible: protocolCombo.currentIndex !== 1  // not grpc
+
+                Text {
+                    text: "🌐 URL"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    color: Colors.surfaceVariantText
+                    leftPadding: 4
+                }
+
+                SimpleAppTextField {
+                    id: urlField
+                    Layout.fillWidth: true
+                    clearable: true
+                    placeholderText: {
+                        switch(protocolCombo.currentIndex) {
+                            case 2: return "ws://localhost:8080 or wss://example.com"  // Websocket
+                            case 3: return "tcp://127.0.0.1:5555"  // zeromq
+                            default: return "https://api.example.com"  // REST
+                        }
                     }
                 }
             }
 
             // Proto file selection for grpc - moved to same row as protocol
-            SimpleAppTextField {
-                id: protoFileField
+            ColumnLayout {
                 Layout.fillWidth: true
+                spacing: 4
                 visible: protocolCombo.currentIndex === 1  // grpc
-                label: "Proto File"
-                emoji: "📜"
-                text: requestManager.protoFilePath
-                readOnly: true
-                placeholderText: "Select a .proto file..."
+
+                Text {
+                    text: "📜 Proto File"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    color: Colors.surfaceVariantText
+                    leftPadding: 4
+                }
+
+                SimpleAppTextField {
+                    id: protoFileField
+                    Layout.fillWidth: true
+                    text: requestManager.protoFilePath
+                    readOnly: true
+                    placeholderText: "Select a .proto file..."
+                }
             }
+
             SimpleAppButton {
                 Layout.preferredWidth: 120
                 Layout.alignment: Qt.AlignBottom
@@ -161,6 +178,7 @@ Rectangle {
 
             // Connect/Send button
             SimpleAppButton {
+                id: sendRequestButton
                 Layout.preferredWidth: 140
                 Layout.alignment: Qt.AlignBottom
                 text: {
@@ -220,39 +238,61 @@ Rectangle {
             spacing: Spacing.md
             visible: protocolCombo.currentIndex === 3  // zeromq
 
-            SimpleAppComboBox {
-                id: zmqPatternCombo
+            ColumnLayout {
                 Layout.preferredWidth: 200
-                label: "Pattern"
-                emoji: "🔄"
-                model: ["REQ-REP", "PUB-SUB", "PUSH-PULL", "DEALER-ROUTER"]
-                onActivated: function(index) {
-                    // Update the role combo box based on the selected pattern
-                    var patterns = ["REQ-REP", "PUB-SUB", "PUSH-PULL", "DEALER-ROUTER"]
-                    switch(patterns[index]) {
-                        case "REQ-REP":
-                            zmqRoleCombo.model = ["REQUESTER", "REPLIER"]
-                            break
-                        case "PUB-SUB":
-                            zmqRoleCombo.model = ["PUBLISHER", "SUBSCRIBER"]
-                            break
-                        case "PUSH-PULL":
-                            zmqRoleCombo.model = ["PUSHER", "PULLER"]
-                            break
-                        case "DEALER-ROUTER":
-                            zmqRoleCombo.model = ["DEALER", "ROUTER"]
-                            break
+                spacing: 4
+
+                Text {
+                    text: "🔄 Pattern"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    color: Colors.surfaceVariantText
+                    leftPadding: 4
+                }
+
+                SimpleAppComboBox {
+                    id: zmqPatternCombo
+                    Layout.fillWidth: true
+                    model: ["REQ-REP", "PUB-SUB", "PUSH-PULL", "DEALER-ROUTER"]
+                    onActivated: function(index) {
+                        // Update the role combo box based on the selected pattern
+                        var patterns = ["REQ-REP", "PUB-SUB", "PUSH-PULL", "DEALER-ROUTER"]
+                        switch(patterns[index]) {
+                            case "REQ-REP":
+                                zmqRoleCombo.model = ["REQUESTER", "REPLIER"]
+                                break
+                            case "PUB-SUB":
+                                zmqRoleCombo.model = ["PUBLISHER", "SUBSCRIBER"]
+                                break
+                            case "PUSH-PULL":
+                                zmqRoleCombo.model = ["PUSHER", "PULLER"]
+                                break
+                            case "DEALER-ROUTER":
+                                zmqRoleCombo.model = ["DEALER", "ROUTER"]
+                                break
+                        }
+                        zmqRoleCombo.currentIndex = 0
                     }
-                    zmqRoleCombo.currentIndex = 0
                 }
             }
 
-            SimpleAppComboBox {
-                id: zmqRoleCombo
+            ColumnLayout {
                 Layout.preferredWidth: 180
-                label: "Role"
-                emoji: "👤"
-                model: ["REQUESTER", "REPLIER"]  // default for REQ-REP
+                spacing: 4
+
+                Text {
+                    text: "👤 Role"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    color: Colors.surfaceVariantText
+                    leftPadding: 4
+                }
+
+                SimpleAppComboBox {
+                    id: zmqRoleCombo
+                    Layout.fillWidth: true
+                    model: ["REQUESTER", "REPLIER"]  // default for REQ-REP
+                }
             }
 
             Item { Layout.fillWidth: true }  // spacer
@@ -265,28 +305,42 @@ Rectangle {
             Layout.fillHeight: true
             contentWidth: availableWidth  // Ensure content fills full width
             clip: true
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical.policy: ScrollBar.AsNeeded
+            wheelEnabled: true  // Enable wheel scrolling
 
             ColumnLayout {
                 width: parent.parent.width  // Use ScrollView's width, not contentItem
                 spacing: Spacing.md
-
 
             // Endpoint configuration
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Spacing.md
 
-                SimpleAppTextField {
-                    id: endpointField
+                ColumnLayout {
                     Layout.fillWidth: true
-                    label: "Endpoint"
-                    emoji: "🌐"
-                    text: requestManager.grpcEndpoint
-                    placeholderText: "localhost:50051"
-                    onTextChanged: requestManager.grpcEndpoint = text
+                    spacing: 4
+
+                    Text {
+                        text: "🌐 Endpoint"
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                        color: Colors.surfaceVariantText
+                        leftPadding: 4
+                    }
+
+                    SimpleAppTextField {
+                        id: endpointField
+                        Layout.fillWidth: true
+                        text: requestManager.grpcEndpoint
+                        placeholderText: "localhost:50051"
+                        onTextChanged: requestManager.grpcEndpoint = text
+                    }
                 }
 
                 SimpleAppButton {
+                    id: sslButton
                     Layout.preferredWidth: 140
                     Layout.alignment: Qt.AlignBottom
                     text: sslCheckbox.checked ? "SSL: ON" : "SSL: OFF"
@@ -297,7 +351,7 @@ Rectangle {
                         requestManager.grpcUseSSL = sslCheckbox.checked
                     }
                 }
-                
+
                 CheckBox {
                     id: sslCheckbox
                     checked: requestManager.grpcUseSSL
@@ -310,40 +364,60 @@ Rectangle {
                 Layout.fillWidth: true
                 spacing: Spacing.md
 
-                SimpleAppComboBox {
-                    id: serviceCombo
+                ColumnLayout {
                     Layout.fillWidth: true
-                    label: "Service"
-                    emoji: "🛠️"
-                    model: requestManager.availableGrpcServices
-                    enabled: model.length > 0
-                    placeholderText: model.length === 0 ? "Load .proto file first" : "Select service..."
-                    
-                    Component.onCompleted: {
-                        if (model.length > 0) {
-                            currentIndex = 0
-                            requestManager.setGrpcService(model[0])
-                        }
+                    spacing: 4
+
+                    Text {
+                        text: "🛠️ Service"
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                        color: Colors.surfaceVariantText
+                        leftPadding: 4
                     }
-                    
-                    onActivated: function(index) {
-                        if (model[index]) {
-                            requestManager.setGrpcService(model[index])
+
+                    SimpleAppComboBox {
+                        id: serviceCombo
+                        Layout.fillWidth: true
+                        model: requestManager.availableGrpcServices
+                        enabled: model.length > 0
+
+                        Component.onCompleted: {
+                            if (model.length > 0) {
+                                currentIndex = 0
+                                requestManager.setGrpcService(model[0])
+                            }
+                        }
+
+                        onActivated: function(index) {
+                            if (model[index]) {
+                                requestManager.setGrpcService(model[index])
+                            }
                         }
                     }
                 }
 
-                SimpleAppComboBox {
-                    id: grpcMethodCombo
+                ColumnLayout {
                     Layout.fillWidth: true
-                    label: "Method"
-                    emoji: "⚙️"
-                    model: requestManager.currentGrpcMethods
-                    enabled: serviceCombo.currentIndex >= 0 && model.length > 0
-                    placeholderText: serviceCombo.currentIndex < 0 ? "Select service first" : "Select method..."
-                    onActivated: function(index) {
-                        if (model[index]) {
-                            requestManager.setGrpcMethod(model[index])
+                    spacing: 4
+
+                    Text {
+                        text: "⚙️ Method"
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                        color: Colors.surfaceVariantText
+                        leftPadding: 4
+                    }
+
+                    SimpleAppComboBox {
+                        id: grpcMethodCombo
+                        Layout.fillWidth: true
+                        model: requestManager.currentGrpcMethods
+                        enabled: serviceCombo.currentIndex >= 0 && model.length > 0
+                        onActivated: function(index) {
+                            if (model[index]) {
+                                requestManager.setGrpcMethod(model[index])
+                            }
                         }
                     }
                 }
@@ -457,7 +531,7 @@ Rectangle {
                 Text {
                     Layout.columnSpan: 2
                     text: "🔒 SSL/TLS Certificates"
-                    font.pixelSize: 16
+                    font.pixelSize: 14
                     font.weight: Font.Medium
                     color: Colors.backgroundText
                 }
@@ -475,7 +549,8 @@ Rectangle {
                     }
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 140
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 100
                         color: Colors.inputBackground
                         border.width: 1
                         border.color: rootCertPem.activeFocus ? Colors.inputBorderFocused : Colors.inputBorder
@@ -510,7 +585,8 @@ Rectangle {
                     }
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 140
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 100
                         color: Colors.inputBackground
                         border.width: 1
                         border.color: clientCertPem.activeFocus ? Colors.inputBorderFocused : Colors.inputBorder
@@ -545,7 +621,8 @@ Rectangle {
                     }
                     Rectangle {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 140
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 100
                         color: Colors.inputBackground
                         border.width: 1
                         border.color: clientKeyPem.activeFocus ? Colors.inputBorderFocused : Colors.inputBorder
@@ -577,21 +654,6 @@ Rectangle {
                     onClicked: requestManager.setGrpcSslPem(rootCertPem.text, clientCertPem.text, clientKeyPem.text)
                 }
             }
-
-                // Status label
-                Text {
-                    text: {
-                        if (!serviceCombo.model || !serviceCombo.model.length) return "⚠️ Please load a proto file first"
-                        if (!grpcMethodCombo.model || !grpcMethodCombo.model.length) return "⚠️ Please select a service"
-                        if (endpointField.text === "") return "⚠️ Please enter grpc endpoint"
-                        if (requestManager.grpcStreamingActive) return "🔄 Stream active"
-                        return "✅ Ready for grpc operations"
-                    }
-                    color: text.includes("⚠️") ? Colors.error : (text.includes("🔄") ? Colors.warning : Colors.success)
-                    visible: text !== ""
-                    font.pixelSize: 12
-                    font.italic: true
-                }
             }
         }
 
@@ -599,6 +661,7 @@ Rectangle {
         StackLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
+            visible: protocolCombo.currentIndex !== 1 // Hide for gRPC
             currentIndex: protocolCombo.currentIndex === 0 ? 0 : 1
 
             // Rest view
@@ -607,12 +670,12 @@ Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: protocolCombo.currentIndex === 0
-                
+
                 // Custom tab bar using SimpleAppButtons
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Spacing.xs
-                    
+
                     SimpleAppButton {
                         id: headersTab
                         Layout.preferredWidth: 100
@@ -621,7 +684,7 @@ Rectangle {
                         variant: tabBar.currentIndex === 0 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
                         onClicked: tabBar.currentIndex = 0
                     }
-                    
+
                     SimpleAppButton {
                         id: bodyTab
                         Layout.preferredWidth: 100
@@ -630,7 +693,7 @@ Rectangle {
                         variant: tabBar.currentIndex === 1 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
                         onClicked: tabBar.currentIndex = 1
                     }
-                    
+
                     SimpleAppButton {
                         id: queryTab
                         Layout.preferredWidth: 100
@@ -639,7 +702,7 @@ Rectangle {
                         variant: tabBar.currentIndex === 2 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
                         onClicked: tabBar.currentIndex = 2
                     }
-                    
+
                     SimpleAppButton {
                         id: authTab
                         Layout.preferredWidth: 100
@@ -648,15 +711,14 @@ Rectangle {
                         variant: tabBar.currentIndex === 3 ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
                         onClicked: tabBar.currentIndex = 3
                     }
-                    
+
                     Item { Layout.fillWidth: true }
-                    
+
                     // Export controls in the same row
                     SimpleAppComboBox {
                         id: exportFormatCombo
                         Layout.preferredWidth: 140
                         Layout.alignment: Qt.AlignVCenter
-                        // No label - inline with Export button
                         emoji: "📄"
                         model: ["JSON", "CSV", "PDF", "HTML"]
                     }
@@ -668,12 +730,10 @@ Rectangle {
                         emoji: "📊"
                         variant: SimpleAppButton.Variant.Secondary
                         onClicked: {
-                            // Check if there is a response to export
                             if (!requestManager.hasResponse) {
                                 errorBanner.showError("No response data to export. Make a request first.")
                                 return
                             }
-                            
                             var formats = ["JSON", "CSV", "PDF", "HTML"]
                             try {
                                 requestManager.exportResponse(formats[exportFormatCombo.currentIndex])
@@ -695,252 +755,255 @@ Rectangle {
                     currentIndex: tabBar.currentIndex
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    
-                    // Custom headers editor - Postman-style table
+
+                    // -------------------- HEADERS TAB --------------------
                     ColumnLayout {
                         spacing: Spacing.md
 
+                        // Title row
                         RowLayout {
                             Layout.fillWidth: true
-
                             Text {
                                 text: "📋 Headers"
                                 font.pixelSize: 16
                                 font.weight: Font.Medium
                                 color: Colors.backgroundText
                             }
-
                             Item { Layout.fillWidth: true }
-
                             SimpleAppButton {
                                 Layout.preferredWidth: 120
                                 text: "Add Header"
                                 emoji: "➕"
                                 variant: SimpleAppButton.Variant.Secondary
-                                onClicked: {
-                                    headersModel.append("", "")
-                                }
+                                onClicked: headersModel.append("", "")
                             }
                         }
 
-                        // Postman-style table with header row
-                        Rectangle {
+                        // === Unified table ===
+                        Item {
+                            id: headersTable
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            color: Colors.surface
-                            border.color: Colors.inputBorder
-                            border.width: 1
-                            radius: Spacing.radiusMd
+                            clip: true
 
-                            ColumnLayout {
+                            // shared metrics
+                            property int rowH: 44
+                            property int headerH: 36
+                            property int padCell: 12
+                            property int colSep: 1
+                            property int colCheck: 40
+                            property int colKey: 220
+                            property int colActions: 56
+                            readonly property int colValue: Math.max(
+                                80, width - (colCheck + colKey + colActions + colSep * 3)  // scrollbar handled by spacer
+                            )
+
+                            Rectangle {
+                                id: headersFrame
                                 anchors.fill: parent
-                                spacing: 0
+                                color: "transparent"
+                                border.color: Colors.inputBorder
+                                border.width: 1
+                                radius: Spacing.radiusMd
+                                antialiasing: true
 
-                                // Table header
                                 Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 36
-                                    color: Colors.surfaceVariant
-                                    radius: Spacing.radiusMd
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 12
-                                        anchors.rightMargin: 12
-                                        spacing: 0
-
-                                        // Checkbox column header
-                                        Item {
-                                            Layout.preferredWidth: 40
-                                        }
-
-                                        // Vertical separator
-                                        Rectangle {
-                                            Layout.preferredWidth: 1
-                                            Layout.fillHeight: true
-                                            color: Colors.outlineVariant
-                                        }
-
-                                        // Key column header
-                                        Text {
-                                            Layout.fillWidth: true
-                                            Layout.preferredWidth: 200
-                                            Layout.leftMargin: 12
-                                            text: "Key"
-                                            font.pixelSize: 12
-                                            font.weight: Font.Medium
-                                            color: Colors.surfaceVariantText
-                                        }
-
-                                        // Vertical separator
-                                        Rectangle {
-                                            Layout.preferredWidth: 1
-                                            Layout.fillHeight: true
-                                            color: Colors.outlineVariant
-                                        }
-
-                                        // Value column header
-                                        Text {
-                                            Layout.fillWidth: true
-                                            Layout.leftMargin: 12
-                                            text: "Value"
-                                            font.pixelSize: 12
-                                            font.weight: Font.Medium
-                                            color: Colors.surfaceVariantText
-                                        }
-
-                                        // Vertical separator
-                                        Rectangle {
-                                            Layout.preferredWidth: 1
-                                            Layout.fillHeight: true
-                                            color: Colors.outlineVariant
-                                        }
-
-                                        // Actions column header
-                                        Item {
-                                            Layout.preferredWidth: 50
-                                        }
-                                    }
-                                }
-
-                                // Horizontal separator
-                                Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 1
-                                    color: Colors.outlineVariant
-                                }
-
-                                // Table content
-                                ScrollView {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
+                                    id: headersInner
+                                    anchors.fill: parent
+                                    anchors.margins: headersFrame.border.width
+                                    radius: Math.max(0, headersFrame.radius - headersFrame.border.width)
+                                    color: Colors.surface
                                     clip: true
 
                                     ColumnLayout {
-                                        width: parent.width
+                                        anchors.fill: parent
                                         spacing: 0
 
-                                        Repeater {
-                                            model: headersModel
+                                        // HEADER
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            height: headersTable.headerH
+                                            color: Colors.surfaceVariant
+                                            radius: headersInner.radius
+                                            clip: true
 
-                                            Rectangle {
-                                                Layout.fillWidth: true
-                                                Layout.preferredHeight: 44
-                                                color: index % 2 === 0 ? "transparent" : Colors.surfaceVariant
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                spacing: 0
 
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 12
-                                                    anchors.rightMargin: 12
-                                                    spacing: 0
+                                                Item { Layout.preferredWidth: headersTable.colCheck }
+                                                Rectangle { Layout.preferredWidth: headersTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
 
-                                                    // Checkbox
-                                                    CheckBox {
-                                                        Layout.preferredWidth: 40
-                                                        checked: model.enabled !== undefined ? model.enabled : true
-                                                        onCheckedChanged: {
-                                                            if (headersModel && index >= 0) {
-                                                                headersModel.setData(headersModel.index(index, 0), checked, headersModel.EnabledRole)
-                                                            }
-                                                        }
-                                                    }
-
-                                                    // Vertical separator
-                                                    Rectangle {
-                                                        Layout.preferredWidth: 1
-                                                        Layout.fillHeight: true
-                                                        color: Colors.outlineVariant
-                                                    }
-
-                                                    // Key input
-                                                    TextField {
-                                                        Layout.fillWidth: true
-                                                        Layout.preferredWidth: 200
-                                                        Layout.leftMargin: 8
-                                                        Layout.rightMargin: 8
-                                                        placeholderText: "Header name"
-                                                        text: model.name || ""
-                                                        font.pixelSize: 13
-                                                        background: null
-                                                        selectByMouse: true
-                                                        onTextChanged: {
-                                                            if (headersModel && index >= 0) {
-                                                                headersModel.setData(headersModel.index(index, 0), text, headersModel.NameRole)
-                                                            }
-                                                        }
-                                                    }
-
-                                                    // Vertical separator
-                                                    Rectangle {
-                                                        Layout.preferredWidth: 1
-                                                        Layout.fillHeight: true
-                                                        color: Colors.outlineVariant
-                                                    }
-
-                                                    // Value input
-                                                    TextField {
-                                                        Layout.fillWidth: true
-                                                        Layout.leftMargin: 8
-                                                        Layout.rightMargin: 8
-                                                        placeholderText: "Header value"
-                                                        text: model.value || ""
-                                                        font.pixelSize: 13
-                                                        background: null
-                                                        selectByMouse: true
-                                                        onTextChanged: {
-                                                            if (headersModel && index >= 0) {
-                                                                headersModel.setData(headersModel.index(index, 0), text, headersModel.ValueRole)
-                                                            }
-                                                        }
-                                                    }
-
-                                                    // Vertical separator
-                                                    Rectangle {
-                                                        Layout.preferredWidth: 1
-                                                        Layout.fillHeight: true
-                                                        color: Colors.outlineVariant
-                                                    }
-
-                                                    // Delete button
-                                                    Button {
-                                                        Layout.preferredWidth: 50
-                                                        Layout.preferredHeight: 32
-                                                        text: "🗑️"
-                                                        flat: true
-                                                        onClicked: {
-                                                            headersModel.remove(index)
-                                                        }
-                                                        background: Rectangle {
-                                                            color: parent.hovered ? Colors.error : "transparent"
-                                                            opacity: parent.hovered ? 0.1 : 0
-                                                            radius: 4
-                                                        }
+                                                Item {
+                                                    Layout.preferredWidth: headersTable.colKey
+                                                    Text {
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        anchors.left: parent.left
+                                                        anchors.leftMargin: headersTable.padCell
+                                                        text: "Key"
+                                                        font.pixelSize: 12
+                                                        font.weight: Font.Medium
+                                                        color: Colors.backgroundText
+                                                        elide: Text.ElideRight
                                                     }
                                                 }
 
-                                                // Bottom border for each row
-                                                Rectangle {
-                                                    anchors.bottom: parent.bottom
-                                                    anchors.left: parent.left
-                                                    anchors.right: parent.right
-                                                    height: 1
-                                                    color: Colors.outlineVariant
+                                                Rectangle { Layout.preferredWidth: headersTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
+
+                                                Item {
+                                                    Layout.preferredWidth: headersTable.colValue
+                                                    Text {
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        anchors.left: parent.left
+                                                        anchors.leftMargin: headersTable.padCell
+                                                        text: "Value"
+                                                        font.pixelSize: 12
+                                                        font.weight: Font.Medium
+                                                        color: Colors.backgroundText
+                                                        elide: Text.ElideRight
+                                                    }
                                                 }
+
+                                                Rectangle { Layout.preferredWidth: headersTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
+
+                                                Item { Layout.preferredWidth: headersTable.colActions }
+
+                                                // Spacer = current vertical scrollbar width (keeps header == rows)
+                                                Item { Layout.preferredWidth: (vbar.visible ? vbar.width : 0) }
                                             }
+
+                                            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: Colors.outlineVariant }
                                         }
 
-                                        // Empty state
-                                        Item {
+                                        // ROWS
+                                        ScrollView {
+                                            id: sv
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 100
-                                            visible: headersModel.rowCount() === 0
+                                            Layout.fillHeight: true
+                                            clip: true
+                                            background: null
 
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: "No headers added yet.\nClick 'Add Header' to get started."
-                                                color: Colors.surfaceVariantText
-                                                font.pixelSize: 14
-                                                horizontalAlignment: Text.AlignHCenter
+                                            // remove default gutters
+                                            leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
+                                            contentWidth: availableWidth
+
+                                            ScrollBar.vertical: ScrollBar {
+                                                id: vbar
+                                                policy: ScrollBar.AsNeeded
+                                                interactive: true
+                                            }
+
+                                            // IMPORTANT: use Column, not ColumnLayout, and give it width
+                                            Column {
+                                                id: headersContent
+                                                width: sv.availableWidth
+                                                spacing: 0
+
+                                                Repeater {
+                                                    id: headersRepeater
+                                                    model: headersModel
+
+                                                    Rectangle {
+                                                        width: parent.width
+                                                        height: headersTable.rowH
+                                                        color: index % 2 ? Colors.surfaceVariant : "transparent"
+
+                                                        RowLayout {
+                                                            anchors.fill: parent
+                                                            spacing: 0
+
+                                                            // CHECK
+                                                            Item {
+                                                                Layout.preferredWidth: headersTable.colCheck
+                                                                Layout.fillHeight: true
+                                                                CheckBox {
+                                                                    anchors.centerIn: parent
+                                                                    checked: model.enabled !== undefined ? model.enabled : true
+                                                                    onCheckedChanged: if (headersModel && index >= 0)
+                                                                        headersModel.setData(headersModel.index(index, 0), checked, headersModel.EnabledRole)
+                                                                }
+                                                            }
+
+                                                            Rectangle { Layout.preferredWidth: headersTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
+
+                                                            // KEY
+                                                            Item {
+                                                                Layout.preferredWidth: headersTable.colKey
+                                                                Layout.fillHeight: true
+                                                                TextField {
+                                                                    anchors.fill: parent
+                                                                    anchors.leftMargin: headersTable.padCell
+                                                                    placeholderText: "Header name"
+                                                                    text: model.name || ""
+                                                                    font.pixelSize: 13
+                                                                    color: Colors.backgroundText
+                                                                    background: null
+                                                                    selectByMouse: true
+                                                                    onTextChanged: if (headersModel && index >= 0)
+                                                                        headersModel.setData(headersModel.index(index, 0), text, headersModel.NameRole)
+                                                                }
+                                                            }
+
+                                                            Rectangle { Layout.preferredWidth: headersTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
+
+                                                            // VALUE
+                                                            Item {
+                                                                Layout.preferredWidth: headersTable.colValue
+                                                                Layout.fillHeight: true
+                                                                TextField {
+                                                                    anchors.fill: parent
+                                                                    anchors.leftMargin: headersTable.padCell
+                                                                    placeholderText: "Header value"
+                                                                    text: model.value || ""
+                                                                    font.pixelSize: 13
+                                                                    color: Colors.backgroundText
+                                                                    background: null
+                                                                    selectByMouse: true
+                                                                    onTextChanged: if (headersModel && index >= 0)
+                                                                        headersModel.setData(headersModel.index(index, 0), text, headersModel.ValueRole)
+                                                                }
+                                                            }
+
+                                                            Rectangle { Layout.preferredWidth: headersTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
+
+                                                            // ACTIONS
+                                                            Item {
+                                                                Layout.preferredWidth: headersTable.colActions
+                                                                Layout.fillHeight: true
+                                                                Button {
+                                                                    anchors.fill: parent
+                                                                    text: "🗑️"
+                                                                    flat: true
+                                                                    padding: 0
+                                                                    leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
+                                                                    onClicked: headersModel.remove(index)
+                                                                    background: Rectangle {
+                                                                        anchors.fill: parent
+                                                                        anchors.margins: 4
+                                                                        radius: 8
+                                                                        color: parent.hovered ? Colors.errorContainer : "transparent"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+
+                                                        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: Colors.outlineVariant }
+                                                    }
+                                                }
+
+                                                // Empty state
+                                                Item {
+                                                    width: parent.width
+                                                    height: 100
+                                                    visible: headersRepeater.count === 0
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: "No headers added yet.\nClick 'Add Header' to get started."
+                                                        color: Colors.surfaceVariantText
+                                                        font.pixelSize: 14
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -948,243 +1011,261 @@ Rectangle {
                             }
                         }
                     }
-                    
-                    BodyEditor { 
+
+                    // -------------------- BODY TAB --------------------
+                    BodyEditor {
                         id: bodyEditor
-                        model: bodyModel 
+                        model: bodyModel
                         clip: true
                     }
-                    
-                    // Custom query editor
+
+                    // -------------------- QUERY TAB --------------------
                     ColumnLayout {
                         spacing: Spacing.md
 
+                        // Title row
                         RowLayout {
                             Layout.fillWidth: true
-
                             Text {
                                 text: "🔍 Query Parameters"
                                 font.pixelSize: 16
                                 font.weight: Font.Medium
                                 color: Colors.backgroundText
                             }
-
                             Item { Layout.fillWidth: true }
-
                             SimpleAppButton {
                                 Layout.preferredWidth: 140
                                 text: "Add Parameter"
                                 emoji: "➕"
                                 variant: SimpleAppButton.Variant.Secondary
-                                onClicked: {
-                                    queryModel.addQuery()
-                                }
+                                onClicked: queryModel.addQuery()
                             }
                         }
 
-                        // Postman-style table
-                        Rectangle {
+                        // === Unified table ===
+                        Item {
+                            id: queryTable
                             Layout.fillWidth: true
                             Layout.fillHeight: true
-                            color: Colors.inputBackground
-                            border.color: Colors.inputBorder
-                            border.width: 1
-                            radius: Spacing.radiusMd
+                            clip: true
 
-                            ColumnLayout {
+                            // identical metrics
+                            property int rowH: 44
+                            property int headerH: 36
+                            property int padCell: 12
+                            property int colSep: 1
+                            property int colCheck: 40
+                            property int colKey: 220
+                            property int colActions: 56
+                            readonly property int colValue: Math.max(
+                                80, width - (colCheck + colKey + colActions + colSep * 3)
+                            )
+
+                            Rectangle {
+                                id: queryFrame
                                 anchors.fill: parent
-                                spacing: 0
+                                color: "transparent"
+                                border.color: Colors.inputBorder
+                                border.width: 1
+                                radius: Spacing.radiusMd
+                                antialiasing: true
 
-                                // Table header
                                 Rectangle {
-                                    Layout.fillWidth: true
-                                    Layout.preferredHeight: 36
-                                    color: Colors.surfaceVariant
-                                    radius: Spacing.radiusMd
-
-                                    Rectangle {
-                                        anchors.left: parent.left
-                                        anchors.right: parent.right
-                                        anchors.bottom: parent.bottom
-                                        height: parent.height / 2
-                                        color: Colors.surfaceVariant
-                                    }
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 8
-                                        anchors.rightMargin: 8
-                                        spacing: 0
-
-                                        Item {
-                                            Layout.preferredWidth: 40
-                                        }
-
-                                        Rectangle {
-                                            Layout.preferredWidth: 1
-                                            Layout.fillHeight: true
-                                            color: Colors.outlineVariant
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            Layout.leftMargin: 16
-                                            text: "Key"
-                                            font.pixelSize: 12
-                                            font.weight: Font.Medium
-                                            color: Colors.backgroundText
-                                            verticalAlignment: Text.AlignVCenter
-                                        }
-
-                                        Rectangle {
-                                            Layout.preferredWidth: 1
-                                            Layout.fillHeight: true
-                                            color: Colors.outlineVariant
-                                        }
-
-                                        Text {
-                                            Layout.fillWidth: true
-                                            Layout.leftMargin: 16
-                                            text: "Value"
-                                            font.pixelSize: 12
-                                            font.weight: Font.Medium
-                                            color: Colors.backgroundText
-                                            verticalAlignment: Text.AlignVCenter
-                                        }
-
-                                        Rectangle {
-                                            Layout.preferredWidth: 1
-                                            Layout.fillHeight: true
-                                            color: Colors.outlineVariant
-                                        }
-
-                                        Item {
-                                            Layout.preferredWidth: 60
-                                        }
-                                    }
-                                }
-
-                                // Scrollable content
-                                ScrollView {
-                                    Layout.fillWidth: true
-                                    Layout.fillHeight: true
+                                    id: queryInner
+                                    anchors.fill: parent
+                                    anchors.margins: queryFrame.border.width
+                                    radius: Math.max(0, queryFrame.radius - queryFrame.border.width)
+                                    color: Colors.inputBackground
                                     clip: true
 
                                     ColumnLayout {
-                                        width: parent.width
+                                        anchors.fill: parent
                                         spacing: 0
 
-                                        Repeater {
-                                            model: queryModel
+                                        // HEADER
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            height: queryTable.headerH
+                                            color: Colors.surfaceVariant
+                                            radius: queryInner.radius
+                                            clip: true
 
-                                            Rectangle {
-                                                Layout.fillWidth: true
-                                                Layout.preferredHeight: 44
-                                                color: index % 2 === 0 ? "transparent" : Colors.surfaceVariant
+                                            RowLayout {
+                                                anchors.fill: parent
+                                                spacing: 0
 
-                                                RowLayout {
-                                                    anchors.fill: parent
-                                                    anchors.leftMargin: 8
-                                                    anchors.rightMargin: 8
-                                                    spacing: 0
+                                                Item { Layout.preferredWidth: queryTable.colCheck }
+                                                Rectangle { Layout.preferredWidth: queryTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
 
-                                                    CheckBox {
-                                                        Layout.preferredWidth: 40
-                                                        Layout.alignment: Qt.AlignVCenter
-                                                        checked: model.enabled !== undefined ? model.enabled : true
-                                                        onCheckedChanged: {
-                                                            queryModel.setData(queryModel.index(index, 0), checked, queryModel.EnabledRole)
-                                                        }
-                                                    }
-
-                                                    Rectangle {
-                                                        Layout.preferredWidth: 1
-                                                        Layout.fillHeight: true
-                                                        color: Colors.outlineVariant
-                                                    }
-
-                                                    TextField {
-                                                        Layout.fillWidth: true
-                                                        Layout.leftMargin: 8
-                                                        Layout.rightMargin: 8
-                                                        placeholderText: "Parameter key"
-                                                        text: model.key || ""
-                                                        font.pixelSize: 14
+                                                Item {
+                                                    Layout.preferredWidth: queryTable.colKey
+                                                    Text {
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        anchors.left: parent.left
+                                                        anchors.leftMargin: queryTable.padCell
+                                                        text: "Key"
+                                                        font.pixelSize: 12
+                                                        font.weight: Font.Medium
                                                         color: Colors.backgroundText
-                                                        background: null
-                                                        verticalAlignment: TextInput.AlignVCenter
-                                                        selectByMouse: true
-                                                        onTextChanged: {
-                                                            if (queryModel && index >= 0) {
-                                                                queryModel.setData(queryModel.index(index, 0), text, queryModel.KeyRole)
-                                                            }
-                                                        }
-                                                    }
-
-                                                    Rectangle {
-                                                        Layout.preferredWidth: 1
-                                                        Layout.fillHeight: true
-                                                        color: Colors.outlineVariant
-                                                    }
-
-                                                    TextField {
-                                                        Layout.fillWidth: true
-                                                        Layout.leftMargin: 8
-                                                        Layout.rightMargin: 8
-                                                        placeholderText: "Parameter value"
-                                                        text: model.value || ""
-                                                        font.pixelSize: 14
-                                                        color: Colors.backgroundText
-                                                        background: null
-                                                        verticalAlignment: TextInput.AlignVCenter
-                                                        selectByMouse: true
-                                                        onTextChanged: {
-                                                            if (queryModel && index >= 0) {
-                                                                queryModel.setData(queryModel.index(index, 0), text, queryModel.ValueRole)
-                                                            }
-                                                        }
-                                                    }
-
-                                                    Rectangle {
-                                                        Layout.preferredWidth: 1
-                                                        Layout.fillHeight: true
-                                                        color: Colors.outlineVariant
-                                                    }
-
-                                                    Button {
-                                                        Layout.preferredWidth: 60
-                                                        Layout.preferredHeight: 32
-                                                        text: "🗑️"
-                                                        background: Rectangle {
-                                                            color: parent.hovered ? Colors.errorContainer : "transparent"
-                                                            radius: 4
-                                                        }
-                                                        contentItem: Text {
-                                                            text: parent.text
-                                                            font.pixelSize: 16
-                                                            horizontalAlignment: Text.AlignHCenter
-                                                            verticalAlignment: Text.AlignVCenter
-                                                        }
-                                                        onClicked: {
-                                                            queryModel.removeQuery(index)
-                                                        }
+                                                        elide: Text.ElideRight
                                                     }
                                                 }
+
+                                                Rectangle { Layout.preferredWidth: queryTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
+
+                                                Item {
+                                                    Layout.preferredWidth: queryTable.colValue
+                                                    Text {
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        anchors.left: parent.left
+                                                        anchors.leftMargin: queryTable.padCell
+                                                        text: "Value"
+                                                        font.pixelSize: 12
+                                                        font.weight: Font.Medium
+                                                        color: Colors.backgroundText
+                                                        elide: Text.ElideRight
+                                                    }
+                                                }
+
+                                                Rectangle { Layout.preferredWidth: queryTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
+
+                                                Item { Layout.preferredWidth: queryTable.colActions }
+
+                                                // Spacer = actual scrollbar width
+                                                Item { Layout.preferredWidth: (vqbar.visible ? vqbar.width : 0) }
                                             }
+
+                                            Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: Colors.outlineVariant }
                                         }
 
-                                        // Empty state
-                                        Item {
+                                        // ROWS
+                                        ScrollView {
+                                            id: sqv
                                             Layout.fillWidth: true
-                                            Layout.preferredHeight: 100
-                                            visible: queryModel.rowCount() === 0
+                                            Layout.fillHeight: true
+                                            clip: true
+                                            background: null
 
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: "No query parameters added yet.\nClick 'Add Parameter' to get started."
-                                                color: Colors.surfaceVariantText
-                                                font.pixelSize: 14
-                                                horizontalAlignment: Text.AlignHCenter
+                                            leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
+                                            contentWidth: availableWidth
+
+                                            ScrollBar.vertical: ScrollBar {
+                                                id: vqbar
+                                                policy: ScrollBar.AsNeeded
+                                                interactive: true
+                                            }
+
+                                            Column {
+                                                id: queryContent
+                                                width: sqv.availableWidth
+                                                spacing: 0
+
+                                                Repeater {
+                                                    id: queryRepeater
+                                                    model: queryModel
+
+                                                    Rectangle {
+                                                        width: parent.width
+                                                        height: queryTable.rowH
+                                                        color: index % 2 ? Colors.surfaceVariant : "transparent"
+
+                                                        RowLayout {
+                                                            anchors.fill: parent
+                                                            spacing: 0
+
+                                                            // CHECK
+                                                            Item {
+                                                                Layout.preferredWidth: queryTable.colCheck
+                                                                Layout.fillHeight: true
+                                                                CheckBox {
+                                                                    anchors.centerIn: parent
+                                                                    checked: model.enabled !== undefined ? model.enabled : true
+                                                                    onCheckedChanged: queryModel.setData(
+                                                                        queryModel.index(index, 0), checked, queryModel.EnabledRole
+                                                                    )
+                                                                }
+                                                            }
+
+                                                            Rectangle { Layout.preferredWidth: queryTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
+
+                                                            // KEY
+                                                            Item {
+                                                                Layout.preferredWidth: queryTable.colKey
+                                                                Layout.fillHeight: true
+                                                                TextField {
+                                                                    anchors.fill: parent
+                                                                    anchors.leftMargin: queryTable.padCell
+                                                                    placeholderText: "Parameter key"
+                                                                    text: model.key || ""
+                                                                    font.pixelSize: 13
+                                                                    color: Colors.backgroundText
+                                                                    background: null
+                                                                    selectByMouse: true
+                                                                    onTextChanged: if (queryModel && index >= 0)
+                                                                        queryModel.setData(queryModel.index(index, 0), text, queryModel.KeyRole)
+                                                                }
+                                                            }
+
+                                                            Rectangle { Layout.preferredWidth: queryTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
+
+                                                            // VALUE
+                                                            Item {
+                                                                Layout.preferredWidth: queryTable.colValue
+                                                                Layout.fillHeight: true
+                                                                TextField {
+                                                                    anchors.fill: parent
+                                                                    anchors.leftMargin: queryTable.padCell
+                                                                    placeholderText: "Parameter value"
+                                                                    text: model.value || ""
+                                                                    font.pixelSize: 13
+                                                                    color: Colors.backgroundText
+                                                                    background: null
+                                                                    selectByMouse: true
+                                                                    onTextChanged: if (queryModel && index >= 0)
+                                                                        queryModel.setData(queryModel.index(index, 0), text, queryModel.ValueRole)
+                                                                }
+                                                            }
+
+                                                            Rectangle { Layout.preferredWidth: queryTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
+
+                                                            // ACTIONS
+                                                            Item {
+                                                                Layout.preferredWidth: queryTable.colActions
+                                                                Layout.fillHeight: true
+                                                                Button {
+                                                                    anchors.fill: parent
+                                                                    text: "🗑️"
+                                                                    flat: true
+                                                                    padding: 0
+                                                                    leftInset: 0; rightInset: 0; topInset: 0; bottomInset: 0
+                                                                    onClicked: queryModel.removeQuery(index)
+                                                                    background: Rectangle {
+                                                                        anchors.fill: parent
+                                                                        anchors.margins: 4
+                                                                        radius: 8
+                                                                        color: parent.hovered ? Colors.errorContainer : "transparent"
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+
+                                                        Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: Colors.outlineVariant }
+                                                    }
+                                                }
+
+                                                // Empty state
+                                                Item {
+                                                    width: parent.width
+                                                    height: 100
+                                                    visible: queryRepeater.count === 0
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: "No query parameters added yet.\nClick 'Add Parameter' to get started."
+                                                        color: Colors.surfaceVariantText
+                                                        font.pixelSize: 14
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -1192,35 +1273,37 @@ Rectangle {
                             }
                         }
                     }
-                    
-                    AuthEditor { 
+
+                    // -------------------- AUTH TAB --------------------
+                    AuthEditor {
                         id: authEditor
-                        model: requestManager.authModel 
+                        model: requestManager.authModel
                         clip: true
                     }
                 }
             }
 
-            // Websocket/Zeromq view
+            // Websocket/Zeromq view (unchanged)
+
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: Spacing.md
                 visible: protocolCombo.currentIndex === 2 || protocolCombo.currentIndex === 3  // Websocket or zeromq
-                
+
                 // Messages header
                 RowLayout {
                     Layout.fillWidth: true
-                    
+
                     Text {
                         text: "💬 Messages (" + messagesModel.count + ")"
                         font.pixelSize: 16
                         font.weight: Font.Medium
                         color: Colors.backgroundText
                     }
-                    
+
                     Item { Layout.fillWidth: true }
-                    
+
                     SimpleAppButton {
                         Layout.preferredWidth: 80
                         text: "Clear"
@@ -1230,13 +1313,13 @@ Rectangle {
                         onClicked: messagesModel.clear()
                     }
                 }
-                
+
                 // Messages container
                 SplitView {
                     orientation: Qt.Vertical
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    
+
                     // Messages list
                     Rectangle {
                         SplitView.fillWidth: true
@@ -1251,7 +1334,7 @@ Rectangle {
                             anchors.fill: parent
                             anchors.margins: 16
                             spacing: Spacing.sm
-                            
+
                             // Messages list
                             ListView {
                                 id: messagesListView
@@ -1262,14 +1345,14 @@ Rectangle {
                                 clip: true
                                 boundsBehavior: Flickable.StopAtBounds
                                 ScrollBar.vertical: ScrollBar {}
-                                
+
                                 // Autoscroll logic
                                 onContentHeightChanged: {
                                     if (atYEnd || contentHeight <= height) {
                                         positionViewAtEnd();
                                     }
                                 }
-                                
+
                                 // Track if we are at the bottom when user scrolls manually
                                 property bool atYEnd: true
                                 onMovementStarted: {
@@ -1333,8 +1416,8 @@ Rectangle {
                     // Message input section
                     Rectangle {
                         SplitView.fillWidth: true
-                        SplitView.preferredHeight: 120
-                        SplitView.minimumHeight: 100
+                        SplitView.preferredHeight: 72
+                        SplitView.minimumHeight: 72
                         color: Colors.surfaceContainer
                         border.color: Colors.inputBorder
                         border.width: 1
@@ -1342,26 +1425,33 @@ Rectangle {
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.margins: 16
+                            anchors.leftMargin: 16
+                            anchors.rightMargin: 16
+                            anchors.topMargin: 12
+                            anchors.bottomMargin: 12
                             spacing: Spacing.sm
                             enabled: requestManager.isConnected
+
+                            Text {
+                                text: "💬 Message"
+                                font.pixelSize: 12
+                                font.weight: Font.Medium
+                                color: Colors.surfaceVariantText
+                                visible: protocolCombo.currentIndex !== 1
+                            }
 
                             SimpleAppTextField {
                                 id: messageInput
                                 Layout.fillWidth: true
-                                label: "Message"
-                                emoji: "💬"
                                 placeholderText: "Enter your message here..."
-                                visible: protocolCombo.currentIndex !== 1
                                 multiline: false
-                                // Single line for compact layout
+                                visible: protocolCombo.currentIndex !== 1
                                 onAccepted: sendButton.clicked()
                             }
 
                             SimpleAppButton {
                                 id: sendButton
                                 Layout.preferredWidth: 100
-                                Layout.alignment: Qt.AlignBottom
                                 text: "Send"
                                 emoji: "📤"
                                 variant: SimpleAppButton.Variant.Primary
@@ -1386,6 +1476,13 @@ Rectangle {
                 }
             }
         }
+
+    }
+
+    // Error toast - floats above all content
+    ErrorBanner {
+        id: errorBanner
+        autoHideDelay: 5000
     }
 
     // Connect error handling

@@ -11,8 +11,7 @@ Item {
     property string label: ""
     property string emoji: ""
     property bool required: false
-    property string placeholderText: ""
-    
+
     // Signals
     signal activated(int index)
     
@@ -76,9 +75,9 @@ Item {
                 anchors.right: dropdownIcon.left
                 anchors.rightMargin: 8
                 anchors.verticalCenter: parent.verticalCenter
-                text: (comboBox.currentIndex < 0 && root.placeholderText !== "") ? root.placeholderText : comboBox.displayText
+                text: comboBox.displayText
                 font.pixelSize: 14
-                color: (comboBox.currentIndex < 0 && root.placeholderText !== "") ? Colors.surfaceVariantText : Colors.backgroundText
+                color: Colors.backgroundText
                 elide: Text.ElideRight
             }
             
@@ -88,7 +87,7 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
-                text: "▼"
+                text: comboBox.popup.visible ? "▲" : "▼"
                 font.pixelSize: 10
                 color: Colors.surfaceVariantText
             }

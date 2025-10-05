@@ -21,30 +21,41 @@ Rectangle {
             Layout.fillWidth: true
             spacing: Spacing.md
 
-            SimpleAppComboBox {
-                id: contentTypeCombo
+            ColumnLayout {
                 Layout.fillWidth: true
-                label: "Content Type"
-                emoji: "📄"
-                model: ["application/json", "text/plain", "application/xml", "application/x-www-form-urlencoded"]
-                currentIndex: {
-                    if (!root.model) return 0;
-                    var type = root.model.getContentType();
-                    for (var i = 0; i < model.length; i++) {
-                        if (model[i] === type) return i;
-                    }
-                    return 0;
+                spacing: 4
+
+                Text {
+                    text: "📄 Content Type"
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    color: Colors.surfaceVariantText
+                    leftPadding: 4
                 }
-                onActivated: function(index) {
-                    if (root.model && model[index]) {
-                        root.model.setContentType(model[index])
+
+                SimpleAppComboBox {
+                    id: contentTypeCombo
+                    Layout.fillWidth: true
+                    model: ["application/json", "text/plain", "application/xml", "application/x-www-form-urlencoded"]
+                    currentIndex: {
+                        if (!root.model) return 0;
+                        var type = root.model.getContentType();
+                        for (var i = 0; i < model.length; i++) {
+                            if (model[i] === type) return i;
+                        }
+                        return 0;
+                    }
+                    onActivated: function(index) {
+                        if (root.model && model[index]) {
+                            root.model.setContentType(model[index])
+                        }
                     }
                 }
             }
 
             SimpleAppButton {
                 Layout.preferredWidth: 100
-                Layout.alignment: Qt.AlignVCenter
+                Layout.alignment: Qt.AlignBottom
                 text: "Format"
                 emoji: "✨"
                 variant: SimpleAppButton.Variant.Secondary
