@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 
 #include "protocol_handler.hpp"
@@ -91,7 +94,6 @@ private:
     boost::beast::flat_buffer m_readBuffer;
     MessageCallback m_messageCallback;
     ErrorCallback m_errorCallback;
-    std::function<void()> m_connectedCallback;
 };
 
 } // namespace flowdriver 

@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -118,7 +121,6 @@ ApplicationWindow {
         }
 
         Component.onCompleted: {
-            console.log("RequestManager initialized")
         }
     }
     

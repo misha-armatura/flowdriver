@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #include <QtGui/QGuiApplication>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlContext>

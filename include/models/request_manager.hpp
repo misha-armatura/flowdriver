@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 
 #include <QObject>
@@ -30,6 +33,7 @@ class RequestManager : public QObject {
     Q_PROPERTY(QString protoFilePath READ getProtoFilePath WRITE setProtoFilePath NOTIFY protoFilePathChanged)
     Q_PROPERTY(bool grpcStreamingActive READ isGrpcStreamingActive NOTIFY grpcStreamingActiveChanged)
     Q_PROPERTY(QString currentMethodStreamType READ getCurrentMethodStreamType NOTIFY currentMethodStreamTypeChanged)
+    Q_PROPERTY(bool grpcUnaryMethodSelected READ isCurrentGrpcMethodUnary NOTIFY currentMethodStreamTypeChanged)
 
 public:
     explicit RequestManager(QObject* parent = nullptr);
@@ -89,6 +93,7 @@ public:
     QString getGrpcEndpoint() const { return m_grpcEndpoint; }
     bool getGrpcUseSSL() const { return m_grpcUseSSL; }
     bool isGrpcStreamingActive() const { return m_grpcStreamingActive; }
+    bool isCurrentGrpcMethodUnary() const;
     QString getCurrentMethodStreamType() const;
 
     void setGrpcEndpoint(const QString& endpoint);
@@ -103,6 +108,8 @@ public slots:
     void setCurrentProtocol(const QString& protocol);
     void setCurrentRole(const QString& role);
     void executeRequest(const QString& method, const QString& url, const QVariantList& headers, const QString& body);
+    void executeRequestWithQuery(const QString& method, const QString& url, const QVariantList& headers,
+                                 const QString& body, const QString& queryString);
     void executeZMQRequest(const QString& method, const QString& endpoint, const QString& role, const QString& body);
     void cancelRequest();
     void disconnect();
@@ -168,6 +175,7 @@ private:
         response["statusCode"] = result.statusCode;
         response["body"] = QString::fromStdString(result.body);
         response["error"] = QString::fromStdString(result.error);
+        response["time"] = static_cast<qlonglong>(result.metrics.totalTime.count());
         
         QVariantList headersList;
         for (const auto& header : result.headers) {

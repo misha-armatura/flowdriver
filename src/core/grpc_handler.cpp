@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #include "core/grpc_handler.hpp"
 #include "core/error.hpp"
 #include <chrono>
@@ -30,11 +33,11 @@ namespace flowdriver {
 using json = nlohmann::json;
 
 void GrpcHandler::ErrorCollector::AddError(const std::string& filename, int line, int column, const std::string& message) {
-    std::cout << "Proto Error: " << filename << " line " << line << " column " << column << " " << message << std::endl;
+    // Proto errors are handled internally
 }
 
 void GrpcHandler::ErrorCollector::RecordError(absl::string_view filename, int line, int column, absl::string_view message) {
-    std::cout << "Proto Error: " << std::string(filename) << " line " << line << " column " << column << " " << std::string(message) << std::endl;
+    // Proto errors are handled internally
 }
 
 GrpcHandler::GrpcHandler(QObject* parent) 
@@ -70,15 +73,6 @@ void GrpcHandler::loadProtoFile(const std::string& path) {
         if (!m_currentFile) {
             throw Error(ErrorCode::INVALID_ARGUMENT, "Failed to import proto file");
         }
-
-        std::cout << "Loaded proto file: " << proto_file << std::endl;
-        std::cout << "Package name: " << std::string(m_currentFile->package()) << std::endl;
-        std::cout << "Number of services: " << m_currentFile->service_count() << std::endl;
-        
-        for (int i = 0; i < m_currentFile->service_count(); i++) {
-            auto service = m_currentFile->service(i);
-            std::cout << "Service " << i << ": name=" << std::string(service->name()) << " full_name=" << std::string(service->full_name()) << std::endl;
-        }
     } catch (const std::exception& e) {
         throw Error(ErrorCode::INVALID_ARGUMENT, "Failed to load proto file: " + std::string(e.what()));
     }
@@ -91,7 +85,6 @@ QStringList GrpcHandler::getAvailableServices() const {
             services.append(QString::fromStdString(std::string(m_currentFile->service(i)->full_name())));
         }
     }
-    std::cout << "Available services: " << services.join(", ").toStdString() << std::endl;
     return services;
 }
 
@@ -100,9 +93,7 @@ QStringList GrpcHandler::getServiceMethods(const std::string& service) const {
     if (!m_currentFile) {
         return methods;
     }
-    
-    std::cout << "Looking for service methods: " << service << std::endl;
-    
+
     // First try the service name as-is
     const google::protobuf::ServiceDescriptor* service_desc = m_currentFile->FindServiceByName(service);
     
@@ -111,31 +102,24 @@ QStringList GrpcHandler::getServiceMethods(const std::string& service) const {
         size_t dot_pos = service.find('.');
         if (dot_pos != std::string::npos) {
             std::string service_name = service.substr(dot_pos + 1);
-            std::cout << "Trying without package name: " << service_name << std::endl;
             service_desc = m_currentFile->FindServiceByName(service_name);
         } else {
             // If no dot and no service found, try with package name
             std::string package = std::string(m_currentFile->package());
             if (!package.empty()) {
                 std::string full_name = package + "." + service;
-                std::cout << "Trying with package name: " << full_name << std::endl;
                 service_desc = m_currentFile->FindServiceByName(full_name);
             }
         }
     }
-    
+
     if (service_desc) {
-        std::cout << "Found service descriptor with " << service_desc->method_count() << " methods" << std::endl;
         for (int i = 0; i < service_desc->method_count(); i++) {
             auto method = service_desc->method(i);
-            std::cout << "Adding method: " << std::string(method->name()) << std::endl;
             methods.append(QString::fromStdString(std::string(method->name())));
         }
-    } else {
-        std::cout << "Service descriptor not found for: " << service << std::endl;
     }
-    
-    std::cout << "Methods for service " << service << ": " << methods.join(", ").toStdString() << std::endl;
+
     return methods;
 }
 
@@ -143,9 +127,7 @@ void GrpcHandler::setService(const std::string& service) {
     if (!m_currentFile) {
         throw Error(ErrorCode::INVALID_ARGUMENT, "No proto file loaded");
     }
-    
-    std::cout << "Looking for service: " << service << std::endl;
-    
+
     // First try the service name as-is
     m_currentService = m_currentFile->FindServiceByName(service);
     
@@ -164,12 +146,10 @@ void GrpcHandler::setService(const std::string& service) {
             }
         }
     }
-    
+
     if (!m_currentService) {
         throw Error(ErrorCode::INVALID_ARGUMENT, "Service not found: " + service);
     }
-    
-    std::cout << "Found service with " << m_currentService->method_count() << " methods" << std::endl;
 }
 
 void GrpcHandler::setMethod(const std::string& method) {
@@ -243,10 +223,8 @@ RequestResult GrpcHandler::execute(const RequestConfig& config) {
         executeMethod(config, result);
         return result;
     } catch (const Error& e) {
-        std::cout << "GrpcHandler error: " << e.what() << std::endl;
         throw;
     } catch (const std::exception& e) {
-        std::cout << "Unexpected error in GrpcHandler: " << e.what() << std::endl;
         throw Error(ErrorCode::INTERNAL_ERROR, std::string("gRPC execution failed: ") + e.what());
     }
 }
@@ -260,12 +238,9 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
             context.set_deadline(deadline);
         }
         std::string method_name = "/" + std::string(m_currentService->full_name()) + "/" + std::string(m_currentMethod->name());
-        
-        std::cout << "Executing gRPC method: " << method_name << std::endl;
-        
+
         for (const auto& header : m_authHeaders) {
             context.AddMetadata(header.name, header.value);
-            std::cout << "Using auth header: " << header.name << "=" << header.value << std::endl;
         }
         
         for (const auto& header : config.headers) {
@@ -282,7 +257,6 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
         if (!status.ok()) {
             std::string error_msg = "Failed to parse request JSON: ";
             error_msg += status.ToString();
-            std::cout << "JSON parsing error: " << error_msg << std::endl;
             throw Error(ErrorCode::INVALID_ARGUMENT, error_msg);
         }
         
@@ -337,14 +311,12 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
                 throw Error(ErrorCode::TIMEOUT, result.error);
             }
         }
-        
+
         delete request;
         delete response;
     } catch (const Error& e) {
-        std::cout << "GrpcHandler error: " << e.what() << std::endl;
         throw;
     } catch (const std::exception& e) {
-        std::cout << "Unexpected error in GrpcHandler: " << e.what() << std::endl;
         throw Error(ErrorCode::INTERNAL_ERROR, std::string("gRPC execution failed: ") + e.what());
     }
 }
@@ -352,27 +324,22 @@ void GrpcHandler::executeMethod(const RequestConfig& config, RequestResult& resu
 void GrpcHandler::cancel() {
     // Cancel any ongoing gRPC calls by creating a new channel
     // This effectively interrupts any in-progress calls
-    std::cout << "Cancelling gRPC requests" << std::endl;
-    
     m_channel.reset();
     m_genericStub.reset();
-    
+
     createChannel();
 }
 
 void GrpcHandler::setAuthMetadata(const QVariantList& headers) {
-    std::cout << "Setting gRPC auth metadata with " << headers.size() << " headers" << std::endl;
-
     m_authHeaders.clear();
-    
+
     for (const auto& header : headers) {
         QVariantMap headerMap = header.toMap();
         if (headerMap.contains("name") && headerMap.contains("value")) {
             std::string name = std::string(headerMap["name"].toString().toUtf8().constData());
             std::string value = std::string(headerMap["value"].toString().toUtf8().constData());
-            
+
             m_authHeaders.push_back({name, value});
-            std::cout << "Added auth header: " << name << "=" << value << std::endl;
         }
     }
 }

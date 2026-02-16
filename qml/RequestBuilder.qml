@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -61,18 +64,7 @@ Rectangle {
             id: protocolRow
             Layout.fillWidth: true
             spacing: Spacing.md
-            rotation: 0
-            
-            Component.onCompleted: {
-                //rotation = 0  // Force reset
-            }
-            
-            onXChanged: console.log("ProtocolRow X changed to:", x)
-            onYChanged: console.log("ProtocolRow Y changed to:", y)
-            onRotationChanged: {
-                //rotation = 0
-            }
-            
+
             ColumnLayout {
                 Layout.preferredWidth: 200
                 spacing: 4
@@ -220,11 +212,12 @@ Rectangle {
                         } else if (protocolCombo.currentIndex === 1) {  // grpc
                             requestManager.executeGrpcRequest()
                         } else {  // REST
-                            requestManager.executeRequest(
+                            requestManager.executeRequestWithQuery(
                                 methodCombo.currentValue || "GET",
                                 urlField.text,
                                 headersModel.headers,
-                                bodyModel.content
+                                bodyModel.content,
+                                queryModel.buildQueryString()
                             )
                         }
                     }
@@ -470,6 +463,7 @@ Rectangle {
                     enabled: serviceCombo.currentIndex >= 0 && 
                             grpcMethodCombo.currentIndex >= 0 &&
                             endpointField.text.length > 0 &&
+                            requestManager.grpcUnaryMethodSelected &&
                             !requestManager.isLoading
                     loading: requestManager.isLoading
                     
@@ -479,6 +473,17 @@ Rectangle {
                 }
                 
                 Item { Layout.fillWidth: true }
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: serviceCombo.currentIndex >= 0 &&
+                         grpcMethodCombo.currentIndex >= 0 &&
+                         !requestManager.grpcUnaryMethodSelected
+                text: "Beta note: gRPC streaming methods are currently disabled. Use a unary method."
+                color: Colors.warning
+                font.pixelSize: 12
+                wrapMode: Text.WordWrap
             }
 
             // Request body editor
@@ -720,7 +725,7 @@ Rectangle {
                         Layout.preferredWidth: 140
                         Layout.alignment: Qt.AlignVCenter
                         emoji: "📄"
-                        model: ["JSON", "CSV", "PDF", "HTML"]
+                        model: ["JSON", "CSV", "HTML"]
                     }
 
                     SimpleAppButton {
@@ -730,11 +735,7 @@ Rectangle {
                         emoji: "📊"
                         variant: SimpleAppButton.Variant.Secondary
                         onClicked: {
-                            if (!requestManager.hasResponse) {
-                                errorBanner.showError("No response data to export. Make a request first.")
-                                return
-                            }
-                            var formats = ["JSON", "CSV", "PDF", "HTML"]
+                            var formats = ["JSON", "CSV", "HTML"]
                             try {
                                 requestManager.exportResponse(formats[exportFormatCombo.currentIndex])
                             } catch (error) {

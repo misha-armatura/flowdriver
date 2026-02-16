@@ -1,0 +1,6 @@
+<RCC>
+  <qresource prefix="/FlowDriver/UI">
+    <file alias="qmldir">/Users/misha/Developer/cpp/flowdriver/build_clean/FlowDriver/UI/qmldir</file>
+  </qresource>
+</RCC>
+

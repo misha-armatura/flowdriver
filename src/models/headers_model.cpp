@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #include "models/headers_model.hpp"
 
 namespace flowdriver::ui {

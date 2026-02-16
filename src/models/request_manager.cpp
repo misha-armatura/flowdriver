@@ -1,17 +1,72 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #include "models/request_manager.hpp"
 #include "core/rest_handler.hpp"
 #include "core/websocket_handler.hpp"
 #include "core/zeromq_handler.hpp"
 #include <QVariantMap>
 #include <QTimer>
-#include <iostream>
 #include <future>
 #include <chrono>
 #include <QFile>
 #include <QTextStream>
+#include <QUrl>
+#include <QUrlQuery>
 #include <nlohmann/json.hpp>
 
 namespace flowdriver::ui {
+
+namespace {
+constexpr const char* kGrpcStreamingDisabledMessage =
+    "gRPC streaming methods are disabled in beta. Select a unary method.";
+
+QString mergeQueryStringIntoUrl(const QString& url, const QString& queryString) {
+    if (queryString.isEmpty()) {
+        return url;
+    }
+
+    QUrl parsedUrl(url);
+    if (!parsedUrl.isValid()) {
+        const QChar separator = url.contains('?') ? '&' : '?';
+        return url + separator + queryString;
+    }
+
+    QUrlQuery mergedQuery(parsedUrl);
+    const QUrlQuery extraQuery(queryString);
+    const auto extraItems = extraQuery.queryItems(QUrl::FullyDecoded);
+    for (const auto& [name, value] : extraItems) {
+        if (!name.isEmpty()) {
+            mergedQuery.addQueryItem(name, value);
+        }
+    }
+    parsedUrl.setQuery(mergedQuery);
+    return parsedUrl.toString(QUrl::FullyEncoded);
+}
+
+QString mergeQueryParamsIntoUrl(const QString& url, const QVariantList& queryParams) {
+    if (queryParams.isEmpty()) {
+        return url;
+    }
+
+    QUrl parsedUrl(url);
+    if (!parsedUrl.isValid()) {
+        return url;
+    }
+
+    QUrlQuery mergedQuery(parsedUrl);
+    for (const auto& item : queryParams) {
+        const QVariantMap map = item.toMap();
+        const QString name = map.value("name").toString();
+        if (!name.isEmpty()) {
+            mergedQuery.addQueryItem(name, map.value("value").toString());
+        }
+    }
+    parsedUrl.setQuery(mergedQuery);
+    return parsedUrl.toString(QUrl::FullyEncoded);
+}
+
+} // namespace
 
 RequestManager::RequestManager(QObject* parent)
     : QObject(parent)
@@ -21,14 +76,11 @@ RequestManager::RequestManager(QObject* parent)
     , m_isConnected(false)
     , m_protoFilePath("")
 {
-    std::cout << "RequestManager initializing..." << std::endl;
     initializeProtocolHandler(); 
-    std::cout << "RequestManager initialized with " << m_currentProtocol.toStdString() << " protocol" << std::endl;
 }
 
 void RequestManager::setCurrentProtocol(const QString& protocol) {
     if (m_currentProtocol != protocol) {
-        std::cout << "Switching protocol from " << m_currentProtocol.toStdString() << " to " << protocol.toStdString() << std::endl;
         
         if (m_zmqHandler) {
             m_zmqHandler->cancel();
@@ -108,6 +160,11 @@ bool RequestManager::validateRestRequest(const QString& method, const QString& u
 }
 
 void RequestManager::executeRequest(const QString& method, const QString& url, const QVariantList& headers, const QString& body) {
+    executeRequestWithQuery(method, url, headers, body, "");
+}
+
+void RequestManager::executeRequestWithQuery(const QString& method, const QString& url, const QVariantList& headers,
+                                             const QString& body, const QString& queryString) {
     if (m_isLoading) {
         emit errorOccurred("A request is already in progress");
         return;
@@ -124,8 +181,13 @@ void RequestManager::executeRequest(const QString& method, const QString& url, c
         if (m_currentProtocol != "REST") {
             setCurrentProtocol("REST");
         }
+
+        QString finalUrl = mergeQueryStringIntoUrl(url, queryString);
+        if (m_authModel) {
+            finalUrl = mergeQueryParamsIntoUrl(finalUrl, m_authModel->getAuthQueryParams());
+        }
         
-        RequestConfig config = prepareConfig(method, url, headers, body);
+        RequestConfig config = prepareConfig(method, finalUrl, headers, body);
         // Allow setting timeout via UI later; default from types.hpp already set
         
         if (m_authModel) {
@@ -145,7 +207,6 @@ void RequestManager::executeRequest(const QString& method, const QString& url, c
         // Timer to check for completion of request
         QTimer::singleShot(COMPLETION_TIMEOUT, this, &RequestManager::checkRequest);
         
-        std::cout << "Executing REST request: " << method.toStdString() << " " << url.toStdString() << std::endl;
         
     } catch (const Error& e) {
         m_isLoading = false;
@@ -167,7 +228,6 @@ void RequestManager::cancelRequest() {
 }
 
 void RequestManager::initializeProtocolHandler() {
-    std::cout << "Initializing protocol handler for: " << m_currentProtocol.toStdString() << std::endl;
     
     if (m_zmqHandler) {
         m_zmqHandler->cancel();
@@ -188,7 +248,6 @@ void RequestManager::initializeProtocolHandler() {
         if (m_currentProtocol == "REST") {
             m_restHandler = std::make_unique<RestHandler>();
             m_handler = m_restHandler.get();
-            std::cout << "REST handler initialized" << std::endl;
         } else if (m_currentProtocol == "WebSocket") {
             m_wsHandler = std::make_unique<WebSocketHandler>(this);
             QObject::connect(m_wsHandler.get(), &WebSocketHandler::connected,
@@ -203,14 +262,12 @@ void RequestManager::initializeProtocolHandler() {
                         emit responseReceived(response);
                     });
             m_handler = m_wsHandler.get();
-            std::cout << "WebSocket handler initialized" << std::endl;
         } else if (m_currentProtocol == "ZeroMQ") {
             if (!m_zmqHandler) {
                 m_zmqHandler = std::make_unique<ZeroMQHandler>(this);
                 
                 connect(m_zmqHandler.get(), &ZeroMQHandler::messageReceived,
                         this, [this](const QString& message) {
-                            std::cout << "ZMQ message received: " << message.toStdString() << std::endl;
                            
                             if (m_currentRole == "REPLIER" ||
                                 m_currentRole == "SUBSCRIBER" ||
@@ -227,11 +284,9 @@ void RequestManager::initializeProtocolHandler() {
                         this, &RequestManager::errorOccurred);
             }
             m_handler = m_zmqHandler.get();
-            std::cout << "ZeroMQ handler initialized" << std::endl;
         }
         emit protocolChanged();
     } catch (const std::exception& e) {
-        std::cout << "Error initializing protocol handler: " << e.what() << std::endl;
         emit errorOccurred(QString("Failed to initialize protocol: %1").arg(e.what()));
     }
 }
@@ -268,10 +323,8 @@ void RequestManager::handleZMQMessage(const std::string& message) {
 
 void RequestManager::executeZMQRequest(const QString& method, const QString& endpoint,
                                      const QString& role, const QString& body) {
-    std::cout << "Executing ZMQ request: " << method.toStdString() << " " << endpoint.toStdString() << " " << role.toStdString() << " " << body.toStdString() << std::endl;
     
     if (!m_zmqHandler) {
-        std::cout << "ZMQ handler not initialized!" << std::endl;
         emit errorOccurred("ZMQ handler not initialized");
         return;
     }
@@ -282,7 +335,6 @@ void RequestManager::executeZMQRequest(const QString& method, const QString& end
         config.body = std::string(body.toUtf8().constData());
         config.method = std::string(method.toUtf8().constData());
         
-        std::cout << "Executing ZMQ request with config" << std::endl;
         
         emit messageSent(body);
         
@@ -297,7 +349,8 @@ void RequestManager::executeZMQRequest(const QString& method, const QString& end
         }
         
     } catch (const Error& e) {
-        std::cout << "Error executing ZMQ request: " << e.what() << std::endl;
+        m_isConnected = false;
+        emit connectionStatusChanged();
         emit errorOccurred(QString::fromStdString(e.what()));
     }
 }
@@ -316,7 +369,6 @@ void RequestManager::connectWebSocket(const QString& url) {
     QString finalUrl = url;
     if (!url.startsWith("ws://") && !url.startsWith("wss://")) {
         finalUrl = "ws://" + url;
-        std::cout << "No protocol specified, using: " << finalUrl.toStdString() << std::endl;
     }
 
     try {
@@ -336,9 +388,14 @@ void RequestManager::connectWebSocket(const QString& url) {
         
         m_wsHandler->connect(config);
         
+    } catch (const Error& e) {
+        m_isConnected = false;
+        emit connectionStatusChanged();
+        emit errorOccurred(QString::fromStdString(e.what()));
     } catch (const std::exception& e) {
-        std::cout << "Failed to connect WebSocket: " << e.what() << std::endl;
-        emit errorOccurred("Failed to establish WebSocket connection");
+        m_isConnected = false;
+        emit connectionStatusChanged();
+        emit errorOccurred(QString("Failed to establish WebSocket connection: %1").arg(e.what()));
     }
 }
 
@@ -365,7 +422,8 @@ void RequestManager::sendWebSocketMessage(const QString& message) {
         if (auto ws = dynamic_cast<WebSocketHandler*>(m_handler)) {
             RequestConfig config;
             config.body = std::string(message.toUtf8().constData());
-            ws->executeAsync(config);
+            config.timeout = std::chrono::milliseconds(3000);
+            ws->execute(config);
             emit messageSent(message);
         }
     } catch (const Error& e) {
@@ -374,30 +432,27 @@ void RequestManager::sendWebSocketMessage(const QString& message) {
 }
 
 void RequestManager::executeGrpcRequest(const QString& requestBody) {
-    std::cout << "Starting gRPC request execution" << std::endl;
-    std::cout << "Request body: " << requestBody.toStdString() << std::endl;
-    std::cout << "Current service: " << m_currentGrpcService.toStdString() << std::endl;
-    std::cout << "Current method: " << m_currentGrpcMethod.toStdString() << std::endl;
-    std::cout << "Endpoint: " << m_grpcEndpoint.toStdString() << std::endl;
 
     if (!m_grpcHandler) {
         QString error = "gRPC handler not initialized";
-        std::cout << "Error: " << error.toStdString() << std::endl;
         emit errorOccurred(error);
         return;
     }
     
     if (m_grpcEndpoint.isEmpty()) {
         QString error = "gRPC endpoint not set";
-        std::cout << "Error: " << error.toStdString() << std::endl;
         emit errorOccurred(error);
         return;
     }
 
     if (m_isLoading) {
         QString error = "Request already in progress";
-        std::cout << "Error: " << error.toStdString() << std::endl;
         emit errorOccurred(error);
+        return;
+    }
+
+    if (!isCurrentGrpcMethodUnary()) {
+        emit errorOccurred(kGrpcStreamingDisabledMessage);
         return;
     }
     
@@ -422,9 +477,6 @@ void RequestManager::executeGrpcRequest(const QString& requestBody) {
                                              std::string(m_clientKeyPem.toUtf8().constData()));
         }
         
-        std::cout << "Executing gRPC request with config:" << std::endl;
-        std::cout << "- URL: " << config.url << std::endl;
-        std::cout << "- Body: " << config.body << std::endl;
         
         RequestResult result = m_grpcHandler->execute(config);
         
@@ -442,11 +494,9 @@ void RequestManager::executeGrpcRequest(const QString& requestBody) {
         
     } catch (const Error& e) {
         QString error = QString::fromStdString(e.what());
-        std::cout << "Error executing gRPC request: " << error.toStdString() << std::endl;
         emit errorOccurred(error);
     } catch (const std::exception& e) {
         QString error = QString("Unexpected error: %1").arg(e.what());
-        std::cout << error.toStdString() << std::endl;
         emit errorOccurred(error);
     }
     
@@ -466,10 +516,6 @@ void RequestManager::checkRequest() {
         try {
             RequestResult result = m_currentRequest.get();
 
-            std::cout << "Request result:" << std::endl;
-            std::cout << "- Status code: " << result.statusCode << std::endl;
-            std::cout << "- Body: " << result.body << std::endl;
-            std::cout << "- Error: " << result.error << std::endl;
 
 
             // Convert to QVariantMap and emit signal
@@ -477,18 +523,14 @@ void RequestManager::checkRequest() {
             m_lastResponse = response;  // Store the last response
             emit responseReceived(response);
 
-            std::cout << "Request completed with status code: " << result.statusCode << std::endl;
-            std::cout << "Response body: " << result.body << std::endl;
 
         } catch (const std::exception& e) {
-            std::cout << "Error getting request result: " << e.what() << std::endl;
             emit errorOccurred(QString("Error: %1").arg(e.what()));
         }
 
         m_isLoading = false;
         emit loadingChanged();
     } else {
-        std::cout << "Request not ready yet, checking again in 100ms" << std::endl;
 
         QTimer::singleShot(CHECK_REQUEST_TIMEOUT, this, &RequestManager::checkRequest);
     }
@@ -534,7 +576,6 @@ void RequestManager::loadGrpcProtoFile(const QString& path) {
         for (const auto& service : m_grpcServices) {
             QStringList methods = m_grpcHandler->getServiceMethods(std::string(service.toUtf8().constData()));
             m_grpcServiceMethods[service] = methods;
-            std::cout << "Loaded service: " << service.toStdString() << " with methods: " << methods.join(", ").toStdString() << std::endl;
         }
         
         // Set initial service if available
@@ -551,12 +592,10 @@ void RequestManager::loadGrpcProtoFile(const QString& path) {
 
 QStringList RequestManager::getGrpcMethods(const QString& service) {
     QStringList methods = m_grpcServiceMethods.value(service, QStringList());
-    std::cout << "Getting methods for service: " << service.toStdString() << " found: " << methods.join(", ").toStdString() << std::endl;
     return methods;
 }
 
 void RequestManager::setGrpcService(const QString& service) {
-    std::cout << "Setting gRPC service to: " << service.toStdString() << std::endl;
     if (m_currentGrpcService != service) {
         m_currentGrpcService = service;
         if (m_grpcHandler) {
@@ -564,7 +603,6 @@ void RequestManager::setGrpcService(const QString& service) {
                 m_grpcHandler->setService(std::string(service.toUtf8().constData()));
                 QStringList methods = m_grpcHandler->getServiceMethods(std::string(service.toUtf8().constData()));
                 m_grpcServiceMethods[service] = methods;
-                std::cout << "Updated methods for service " << service.toStdString() << ": " << methods.join(", ").toStdString() << std::endl;
                 emit grpcMethodsChanged();
             } catch (const Error& e) {
                 emit errorOccurred(QString::fromStdString(e.what()));
@@ -702,8 +740,6 @@ Q_INVOKABLE void RequestManager::saveResponseToFile(const QString& filePath, con
         out << "</ul>\n<h3>Body:</h3>\n";
         out << "<pre>" << response["body"].toString() << "</pre>\n";
         out << "</body>\n</html>";
-    } else if (format == "PDF") {
-        emit errorOccurred("PDF export not implemented yet");
     }
     
     file.close();
@@ -716,155 +752,29 @@ void RequestManager::clearMessages() {
 
 // Streaming implementation
 void RequestManager::startGrpcServerStreaming(const QString& requestBody) {
-    if (!m_grpcHandler) {
-        emit errorOccurred("gRPC handler not available");
-        return;
-    }
-    
-    if (m_grpcStreamingActive) {
-        emit errorOccurred("gRPC streaming already active");
-        return;
-    }
-    
-    try {
-        m_isLoading = true;
-        emit loadingChanged();
-        m_grpcStreamingActive = true;
-        emit grpcStreamingActiveChanged();
-        
-        // Prepare config
-        RequestConfig config;
-        config.body = std::string(requestBody.toUtf8().constData());
-        config.timeout = std::chrono::milliseconds(30000); // 30 second timeout
-        
-        // Connect signals if not already connected
-        connectGrpcStreamingSignals();
-        
-        m_grpcHandler->startServerStreaming(config);
-    } catch (const std::exception& e) {
-        m_isLoading = false;
-        emit loadingChanged();
-        m_grpcStreamingActive = false;
-        emit grpcStreamingActiveChanged();
-        emit errorOccurred("Failed to start server streaming: " + QString::fromStdString(e.what()));
-    }
+    Q_UNUSED(requestBody);
+    emit errorOccurred(kGrpcStreamingDisabledMessage);
 }
 
 void RequestManager::startGrpcClientStreaming() {
-    if (!m_grpcHandler) {
-        emit errorOccurred("gRPC handler not available");
-        return;
-    }
-    
-    if (m_grpcStreamingActive) {
-        emit errorOccurred("gRPC streaming already active");
-        return;
-    }
-    
-    try {
-        m_isLoading = true;
-        emit loadingChanged();
-        m_grpcStreamingActive = true;
-        emit grpcStreamingActiveChanged();
-        
-        // Prepare config
-        RequestConfig config;
-        config.timeout = std::chrono::milliseconds(30000); // 30 second timeout
-        
-        // Connect signals if not already connected
-        connectGrpcStreamingSignals();
-        
-        m_grpcHandler->startClientStreaming(config);
-    } catch (const std::exception& e) {
-        m_isLoading = false;
-        emit loadingChanged();
-        m_grpcStreamingActive = false;
-        emit grpcStreamingActiveChanged();
-        emit errorOccurred("Failed to start client streaming: " + QString::fromStdString(e.what()));
-    }
+    emit errorOccurred(kGrpcStreamingDisabledMessage);
 }
 
 void RequestManager::startGrpcBidirectionalStreaming() {
-    if (!m_grpcHandler) {
-        emit errorOccurred("gRPC handler not available");
-        return;
-    }
-    
-    if (m_grpcStreamingActive) {
-        emit errorOccurred("gRPC streaming already active");
-        return;
-    }
-    
-    try {
-        m_isLoading = true;
-        emit loadingChanged();
-        m_grpcStreamingActive = true;
-        emit grpcStreamingActiveChanged();
-        
-        // Prepare config
-        RequestConfig config;
-        config.timeout = std::chrono::milliseconds(30000); // 30 second timeout
-        
-        // Connect signals if not already connected
-        connectGrpcStreamingSignals();
-        
-        m_grpcHandler->startBidirectionalStreaming(config);
-    } catch (const std::exception& e) {
-        m_isLoading = false;
-        emit loadingChanged();
-        m_grpcStreamingActive = false;
-        emit grpcStreamingActiveChanged();
-        emit errorOccurred("Failed to start bidirectional streaming: " + QString::fromStdString(e.what()));
-    }
+    emit errorOccurred(kGrpcStreamingDisabledMessage);
 }
 
 void RequestManager::sendGrpcStreamMessage(const QString& message) {
-    if (!m_grpcHandler) {
-        emit errorOccurred("gRPC handler not available");
-        return;
-    }
-    
-    if (!m_grpcStreamingActive) {
-        emit errorOccurred("No active gRPC stream");
-        return;
-    }
-    
-    try {
-        m_grpcHandler->sendStreamMessage(std::string(message.toUtf8().constData()));
-        emit messageSent(message);
-    } catch (const std::exception& e) {
-        emit errorOccurred("Failed to send stream message: " + QString::fromStdString(e.what()));
-    }
+    Q_UNUSED(message);
+    emit errorOccurred(kGrpcStreamingDisabledMessage);
 }
 
 void RequestManager::finishGrpcClientStream() {
-    if (!m_grpcHandler) {
-        emit errorOccurred("gRPC handler not available");
-        return;
-    }
-    
-    try {
-        m_grpcHandler->finishClientStream();
-    } catch (const std::exception& e) {
-        emit errorOccurred("Failed to finish client stream: " + QString::fromStdString(e.what()));
-    }
+    emit errorOccurred(kGrpcStreamingDisabledMessage);
 }
 
 void RequestManager::cancelGrpcStream() {
-    if (!m_grpcHandler) {
-        emit errorOccurred("gRPC handler not available");
-        return;
-    }
-    
-    try {
-        m_grpcHandler->cancelStream();
-        m_isLoading = false;
-        emit loadingChanged();
-        m_grpcStreamingActive = false;
-        emit grpcStreamingActiveChanged();
-    } catch (const std::exception& e) {
-        emit errorOccurred("Failed to cancel stream: " + QString::fromStdString(e.what()));
-    }
+    emit errorOccurred(kGrpcStreamingDisabledMessage);
 }
 
 QString RequestManager::getMethodStreamType(const QString& service, const QString& method) const {
@@ -874,8 +784,7 @@ QString RequestManager::getMethodStreamType(const QString& service, const QStrin
     
     try {
         return m_grpcHandler->getMethodStreamTypeString(std::string(service.toUtf8().constData()), std::string(method.toUtf8().constData()));
-    } catch (const std::exception& e) {
-        std::cout << "Failed to get method stream type: " << e.what() << std::endl;
+    } catch (const std::exception&) {
         return "🔄 Unary";
     }
 }
@@ -886,6 +795,23 @@ QString RequestManager::getCurrentMethodStreamType() const {
     }
     
     return getMethodStreamType(m_currentGrpcService, m_currentGrpcMethod);
+}
+
+bool RequestManager::isCurrentGrpcMethodUnary() const {
+    if (!m_grpcHandler) {
+        return true;
+    }
+    if (m_currentGrpcService.isEmpty() || m_currentGrpcMethod.isEmpty()) {
+        return true;
+    }
+    try {
+        auto streamType = m_grpcHandler->getMethodStreamType(
+            std::string(m_currentGrpcService.toUtf8().constData()),
+            std::string(m_currentGrpcMethod.toUtf8().constData()));
+        return streamType == GrpcStreamType::UNARY;
+    } catch (const std::exception&) {
+        return true;
+    }
 }
 
 void RequestManager::connectGrpcStreamingSignals() {

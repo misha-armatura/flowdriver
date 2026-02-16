@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #include "models/auth_model.hpp"
 #include <QNetworkAccessManager>
 #include <QNetworkRequest>
@@ -105,6 +108,20 @@ QVariantList AuthModel::getAuthHeaders() const {
     }
 
     return headers;
+}
+
+QVariantList AuthModel::getAuthQueryParams() const {
+    QVariantList queryParams;
+
+    if (m_authType == 3 && m_apiKeyLocation == 1 &&
+        !m_apiKeyName.isEmpty() && !m_apiKeyValue.isEmpty()) {
+        QVariantMap param;
+        param["name"] = m_apiKeyName;
+        param["value"] = m_apiKeyValue;
+        queryParams.append(param);
+    }
+
+    return queryParams;
 }
 
 } // namespace flowdriver::ui

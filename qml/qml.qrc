@@ -2,9 +2,10 @@
     <qresource prefix="/qml">
         <file>main.qml</file>
         <file>icons/add.svg</file>
-        <file>components/ModernButton.qml</file>
         <file>components/ModernCard.qml</file>
-        <file>components/ModernInput.qml</file>
+        <file>components/SimpleAppButton.qml</file>
+        <file>components/SimpleAppComboBox.qml</file>
+        <file>components/SimpleAppTextField.qml</file>
         <file>components/ErrorBanner.qml</file>
         <file>components/LoadingOverlay.qml</file>
         <file>components/qmldir</file>
@@ -16,10 +17,6 @@
         <file>ResponseViewer.qml</file>
         <file>AuthEditor.qml</file>
         <file>BodyEditor.qml</file>
-        <file>HeadersEditor.qml</file>
-        <file>QueryEditor.qml</file>
-        <file>HeaderRow.qml</file>
-        <file>QueryParamRow.qml</file>
         <file>ExportDialog.qml</file>
         <file>icons/settings.svg</file>
     </qresource>

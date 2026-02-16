@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
@@ -31,8 +34,6 @@ FileDialog {
             filePath += ".csv"
         } else if (exportFormat === "HTML" && !filePath.endsWith(".html")) {
             filePath += ".html"
-        } else if (exportFormat === "PDF" && !filePath.endsWith(".pdf")) {
-            filePath += ".pdf"
         }
         
         // Emit signal to save the file
@@ -53,9 +54,6 @@ FileDialog {
         } else if (format === "HTML") {
             nameFilters = ["HTML Files (*.html)"]
             currentFile = "response.html"
-        } else if (format === "PDF") {
-            nameFilters = ["PDF Files (*.pdf)"]
-            currentFile = "response.pdf"
         }
         
         open()

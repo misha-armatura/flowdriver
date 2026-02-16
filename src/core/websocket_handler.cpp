@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #include "core/websocket_handler.hpp"
 #include "core/error.hpp"
 #include <boost/beast/core.hpp>
@@ -8,7 +11,6 @@
 #include <boost/url.hpp>
 #include <boost/asio/buffer.hpp>
 #include <optional>
-#include <iostream>
 #include <QCoreApplication>
 
 namespace beast = boost::beast;
@@ -124,7 +126,6 @@ void WebSocketHandler::connect(const RequestConfig& config) {
                 lowest.connect(results);
                 
                 // WebSocket handshake
-                std::cout << "Attempting WebSocket handshake to: " << host << target << std::endl;
                 ws->set_option(websocket::stream_base::decorator(
                     [&config](websocket::request_type& req) {
                         auto version = std::string(QCoreApplication::applicationVersion().toUtf8().constData());
@@ -134,11 +135,6 @@ void WebSocketHandler::connect(const RequestConfig& config) {
                         for (const auto& header : config.headers) {
                             req.set(header.name, header.value);
                         }
-
-                        std::cout << "Handshake request headers:" << std::endl;
-                        for(auto const& field : req.base()) {
-                            std::cout << field.name_string() << ": " << field.value() << std::endl;
-                        }
                     }));
                 
                 beast::error_code ec;
@@ -146,21 +142,16 @@ void WebSocketHandler::connect(const RequestConfig& config) {
                 ws->handshake(host, target, ec);
                 if (ec) {
                     std::string error_msg = std::string("WebSocket handshake failed: ") + ec.message();
-                    std::cout << "Handshake error: " << error_msg << std::endl;
                     throw Error(ErrorCode::NETWORK_ERROR, error_msg);
                 }
                 
-                std::cout << "WebSocket handshake successful" << std::endl;
                 m_ws = std::move(ws);
             }
 
             // Start reading
             doRead();
             
-            // Emit connected signal through the callback
-            if (m_connectedCallback) {
-                m_connectedCallback();
-            }
+            emit connected();
 
         } catch (const boost::system::system_error& e) {
             throw Error(ErrorCode::NETWORK_ERROR, std::string("Connection failed: ") + e.what());
@@ -177,33 +168,22 @@ RequestResult WebSocketHandler::execute(const RequestConfig& config) {
         }
 
         try {
-            // Apply write timeout if provided
+            const std::string payload = config.body;
             std::visit([&config](auto& ws) {
                 if constexpr (std::is_same_v<std::remove_reference_t<decltype(*ws)>, websocket::stream<beast::tcp_stream>>) {
                     if (config.timeout.count() > 0) ws->next_layer().expires_after(config.timeout);
                 } else {
                     if (config.timeout.count() > 0) beast::get_lowest_layer(ws->next_layer()).expires_after(config.timeout);
                 }
-                if (!config.body.empty()) {
-                    ws->write(boost::asio::buffer(config.body));
-                } else {
-                    ws->write(boost::asio::buffer("")); // Send empty string if no body
-                }
             }, m_ws);
-
-            beast::flat_buffer buffer;
-            std::visit([&buffer](auto& ws) {
-                // Apply read timeout if provided
-                if constexpr (std::is_same_v<std::remove_reference_t<decltype(*ws)>, websocket::stream<beast::tcp_stream>>) {
-                    // tcp_stream has expires_after
-                    // Note: read timeout managed by underlying tcp stream
-                }
-                ws->read(buffer);
+            std::visit([&payload](auto& ws) {
+                ws->write(boost::asio::buffer(payload));
             }, m_ws);
 
             RequestResult result;
             result.statusCode = 200;
-            result.body = beast::buffers_to_string(buffer.data());
+            result.body = payload;
+            result.metrics.bytesSent = payload.size();
             return result;
         } catch (const boost::system::system_error& e) {
             if (e.code() == net::error::timed_out) {
@@ -222,11 +202,17 @@ std::future<RequestResult> WebSocketHandler::executeAsync(const RequestConfig& c
 void WebSocketHandler::cancel() {
         if (!m_ws.valueless_by_exception()) {
             boost::system::error_code ec;
-            std::visit([&ec](auto& ws) {
+            bool hadConnection = false;
+            std::visit([&ec, &hadConnection](auto& ws) {
                 if (ws) {
+                    hadConnection = true;
                     ws->close(websocket::close_code::normal, ec);
+                    ws.reset();
                 }
             }, m_ws);
+            if (hadConnection) {
+                emit disconnected();
+            }
         }
     }
 
@@ -255,8 +241,27 @@ void WebSocketHandler::doRead() {
                             
                             m_readBuffer.consume(bytes_transferred);
                             doRead();
+                        } else if (ec == websocket::error::closed) {
+                            const bool hadConnection = std::visit([](const auto& ws) {
+                                return ws != nullptr;
+                            }, m_ws);
+                            std::visit([](auto& ws) {
+                                ws.reset();
+                            }, m_ws);
+                            if (hadConnection) {
+                                emit disconnected();
+                            }
                         } else if (m_errorCallback) {
                             m_errorCallback(Error(ErrorCode::NETWORK_ERROR, ec.message()));
+                            const bool hadConnection = std::visit([](const auto& ws) {
+                                return ws != nullptr;
+                            }, m_ws);
+                            std::visit([](auto& ws) {
+                                ws.reset();
+                            }, m_ws);
+                            if (hadConnection) {
+                                emit disconnected();
+                            }
                         }
                     });
             }

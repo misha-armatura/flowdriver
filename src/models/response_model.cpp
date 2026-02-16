@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #include "models/response_model.hpp"
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -23,7 +26,8 @@ QString ResponseModel::getFormattedBody() const {
 
 QString ResponseModel::getTime() const {
     if (m_responseTime.count() > RESPONSE_TIMEOUT) {
-        return QString::number(static_cast<float>(m_responseTime.count() / RESPONSE_TIMEOUT), 'f', 2) + " ms";
+        const double timeInMs = static_cast<double>(m_responseTime.count()) / RESPONSE_TIMEOUT;
+        return QString::number(timeInMs, 'f', 2) + " ms";
     }
     return QString::number(m_responseTime.count()) + " μs";
 }

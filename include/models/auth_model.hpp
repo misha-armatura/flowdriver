@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #pragma once
 
 #include <QObject>
@@ -36,6 +39,7 @@ public:
     void setApiKeyLocation(int location);
 
     QVariantList getAuthHeaders() const;
+    QVariantList getAuthQueryParams() const;
 
     Q_INVOKABLE void clear() {
         setAuthType(0);

@@ -1,0 +1,7 @@
+<RCC>
+  <qresource prefix="/FlowDriver/UI/">
+    <file alias="qml/icons/settings.svg">/Users/misha/Developer/cpp/flowdriver/qml/icons/settings.svg</file>
+    <file alias="qml/icons/add.svg">/Users/misha/Developer/cpp/flowdriver/qml/icons/add.svg</file>
+  </qresource>
+</RCC>
+

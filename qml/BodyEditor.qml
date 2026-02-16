@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -84,7 +87,6 @@ Rectangle {
                     onTextChanged: {
                         if (root.model) {
                             root.model.content = text
-                            console.log("Body content changed:", text);
                         }
                     }
                     font.family: "monospace"

@@ -1,0 +1,2 @@
+/usr/bin/ar qc libflowdriver_core.a CMakeFiles/flowdriver_core.dir/flowdriver_core_autogen/mocs_compilation.cpp.o CMakeFiles/flowdriver_core.dir/src/core/rest_handler.cpp.o CMakeFiles/flowdriver_core.dir/src/core/protocol_handler.cpp.o CMakeFiles/flowdriver_core.dir/src/core/websocket_handler.cpp.o CMakeFiles/flowdriver_core.dir/src/core/zeromq_handler.cpp.o CMakeFiles/flowdriver_core.dir/src/core/grpc_handler.cpp.o
+/usr/bin/ranlib libflowdriver_core.a

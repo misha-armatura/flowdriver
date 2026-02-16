@@ -2,6 +2,8 @@ cmake_minimum_required(VERSION 3.16)
 
 project(flowdriver VERSION 0.9.0 LANGUAGES CXX)
 
+include(CTest)
+
 # ---- Toolchain / language -----------------------------------------------------
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +25,119 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
+function(flowdriver_prune_missing_interface_include_dirs target_name)
+  if(NOT TARGET "${target_name}")
+    return()
+  endif()
+
+  set(_stale_gstreamer_headers "/Library/Frameworks/GStreamer.framework/Headers")
+
+  get_target_property(_include_dirs "${target_name}" INTERFACE_INCLUDE_DIRECTORIES)
+  if(NOT _include_dirs OR _include_dirs STREQUAL "INTERFACE_INCLUDE_DIRECTORIES-NOTFOUND")
+    return()
+  endif()
+
+  set(_filtered_include_dirs "")
+  foreach(_dir IN LISTS _include_dirs)
+    if(_dir MATCHES "GStreamer\\.framework/Headers" AND NOT IS_DIRECTORY "${_stale_gstreamer_headers}")
+      message(WARNING "Pruning stale GStreamer include from imported target ${target_name}: ${_dir}")
+      continue()
+    endif()
+
+    if(_dir MATCHES "^\\$<")
+      list(APPEND _filtered_include_dirs "${_dir}")
+    elseif(IS_DIRECTORY "${_dir}")
+      list(APPEND _filtered_include_dirs "${_dir}")
+    else()
+      message(WARNING "Pruning missing include dir '${_dir}' from imported target ${target_name}")
+    endif()
+  endforeach()
+
+  set_target_properties("${target_name}" PROPERTIES
+    INTERFACE_INCLUDE_DIRECTORIES "${_filtered_include_dirs}"
+  )
+endfunction()
+
+function(flowdriver_ensure_openssl_targets)
+  if(TARGET OpenSSL::SSL AND TARGET OpenSSL::Crypto)
+    return()
+  endif()
+
+  if(APPLE AND NOT OPENSSL_ROOT_DIR)
+    if(EXISTS "/opt/homebrew/opt/openssl@3")
+      set(OPENSSL_ROOT_DIR "/opt/homebrew/opt/openssl@3" CACHE PATH "OpenSSL root" FORCE)
+    elseif(EXISTS "/usr/local/opt/openssl@3")
+      set(OPENSSL_ROOT_DIR "/usr/local/opt/openssl@3" CACHE PATH "OpenSSL root" FORCE)
+    endif()
+  endif()
+
+  if(NOT TARGET OpenSSL::SSL OR NOT TARGET OpenSSL::Crypto)
+    find_package(OpenSSL QUIET)
+  endif()
+
+  if(NOT TARGET OpenSSL::SSL AND TARGET openssl::ssl)
+    add_library(OpenSSL::SSL INTERFACE IMPORTED)
+    target_link_libraries(OpenSSL::SSL INTERFACE openssl::ssl)
+  endif()
+
+  if(NOT TARGET OpenSSL::Crypto AND TARGET openssl::crypto)
+    add_library(OpenSSL::Crypto INTERFACE IMPORTED)
+    target_link_libraries(OpenSSL::Crypto INTERFACE openssl::crypto)
+  endif()
+
+  if(NOT TARGET OpenSSL::SSL OR NOT TARGET OpenSSL::Crypto)
+    find_path(FLOWDRIVER_OPENSSL_INCLUDE_DIR
+      NAMES openssl/ssl.h
+      HINTS
+        ${OPENSSL_ROOT_DIR}/include
+        /opt/homebrew/opt/openssl@3/include
+        /usr/local/opt/openssl@3/include
+    )
+    find_library(FLOWDRIVER_OPENSSL_SSL_LIB
+      NAMES ssl libssl
+      HINTS
+        ${OPENSSL_ROOT_DIR}/lib
+        /opt/homebrew/opt/openssl@3/lib
+        /usr/local/opt/openssl@3/lib
+    )
+    find_library(FLOWDRIVER_OPENSSL_CRYPTO_LIB
+      NAMES crypto libcrypto
+      HINTS
+        ${OPENSSL_ROOT_DIR}/lib
+        /opt/homebrew/opt/openssl@3/lib
+        /usr/local/opt/openssl@3/lib
+    )
+
+    if(FLOWDRIVER_OPENSSL_SSL_LIB AND NOT TARGET OpenSSL::SSL)
+      add_library(OpenSSL::SSL UNKNOWN IMPORTED)
+      set_target_properties(OpenSSL::SSL PROPERTIES
+        IMPORTED_LOCATION "${FLOWDRIVER_OPENSSL_SSL_LIB}"
+        INTERFACE_INCLUDE_DIRECTORIES "${FLOWDRIVER_OPENSSL_INCLUDE_DIR}"
+      )
+    endif()
+
+    if(FLOWDRIVER_OPENSSL_CRYPTO_LIB AND NOT TARGET OpenSSL::Crypto)
+      add_library(OpenSSL::Crypto UNKNOWN IMPORTED)
+      set_target_properties(OpenSSL::Crypto PROPERTIES
+        IMPORTED_LOCATION "${FLOWDRIVER_OPENSSL_CRYPTO_LIB}"
+        INTERFACE_INCLUDE_DIRECTORIES "${FLOWDRIVER_OPENSSL_INCLUDE_DIR}"
+      )
+    endif()
+  endif()
+
+  if(NOT TARGET OpenSSL::SSL OR NOT TARGET OpenSSL::Crypto)
+    message(FATAL_ERROR "OpenSSL targets are missing (expected OpenSSL::SSL and OpenSSL::Crypto)")
+  endif()
+endfunction()
+
 find_package(Qt6 REQUIRED COMPONENTS Quick Core Network WebSockets Gui Qml QuickControls2)
+flowdriver_prune_missing_interface_include_dirs(Qt6::Core)
+flowdriver_prune_missing_interface_include_dirs(Qt6::Gui)
+flowdriver_prune_missing_interface_include_dirs(Qt6::Network)
+flowdriver_prune_missing_interface_include_dirs(Qt6::Qml)
+flowdriver_prune_missing_interface_include_dirs(Qt6::Quick)
+flowdriver_prune_missing_interface_include_dirs(Qt6::QuickControls2)
+flowdriver_prune_missing_interface_include_dirs(Qt6::WebSockets)
 
 # ---- Project includes ---------------------------------------------------------
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -32,15 +146,18 @@ include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
 if(USE_SYSTEM_LIBS)
     message(STATUS "Using system-installed libraries")
 
+    # Find OpenSSL first so imported gRPC targets can resolve it immediately
+    flowdriver_ensure_openssl_targets()
+
     # Find gRPC and protobuf
     find_package(gRPC CONFIG REQUIRED)
+    flowdriver_prune_missing_interface_include_dirs(gRPC::grpc)
+    flowdriver_prune_missing_interface_include_dirs(gRPC::grpc++)
+    flowdriver_prune_missing_interface_include_dirs(gRPC::grpc++_reflection)
     find_package(Protobuf REQUIRED)
 
     # Find Abseil (required by gRPC)
     find_package(absl REQUIRED)
-
-    # Find OpenSSL (required by Beast for HTTPS)
-    find_package(OpenSSL REQUIRED)
 
     # Find Boost
     find_package(Boost REQUIRED)
@@ -309,13 +426,11 @@ add_library(flowdriver_core STATIC
   include/core/zeromq_handler.hpp
   include/core/grpc_handler.hpp
   include/core/types.hpp
-  include/core/auth_manager.hpp
   src/core/rest_handler.cpp
   src/core/protocol_handler.cpp
   src/core/websocket_handler.cpp
   src/core/zeromq_handler.cpp
   src/core/grpc_handler.cpp
-  src/core/auth_manager.cpp
 )
 
 target_link_libraries(flowdriver_core
@@ -417,6 +532,33 @@ target_link_libraries(flowdriver
     nlohmann_json::nlohmann_json
 )
 
+# ---- Smoke tests --------------------------------------------------------------
+if(BUILD_TESTING)
+  add_executable(flowdriver_smoke_tests
+    tests/smoke/smoke_main.cpp
+  )
+
+  set_target_properties(flowdriver_smoke_tests PROPERTIES
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+  )
+
+  target_compile_definitions(flowdriver_smoke_tests PRIVATE
+    FLOWDRIVER_PROTO_FILE="${CMAKE_CURRENT_SOURCE_DIR}/proto/flowdriver.proto"
+  )
+
+  target_link_libraries(flowdriver_smoke_tests
+    PRIVATE
+      flowdriver_core
+      flowdriver_proto
+      Qt6::Core
+      Qt6::Network
+      Qt6::WebSockets
+      gRPC::grpc++
+  )
+
+  add_test(NAME smoke COMMAND $<TARGET_FILE:flowdriver_smoke_tests>)
+endif()
+
 # ---- QML module registration --------------------------------------------------
 qt_add_qml_module(flowdriver
   URI FlowDriver.UI
@@ -427,16 +569,10 @@ qt_add_qml_module(flowdriver
     qml/main.qml
     qml/RequestBuilder.qml
     qml/ResponseViewer.qml
-    qml/HeadersEditor.qml
-    qml/HeaderRow.qml
     qml/BodyEditor.qml
-    qml/QueryEditor.qml
-    qml/QueryParamRow.qml
     qml/AuthEditor.qml
     qml/ExportDialog.qml
-    qml/components/ModernButton.qml
     qml/components/ModernCard.qml
-    qml/components/ModernInput.qml
     qml/components/ErrorBanner.qml
     qml/components/LoadingOverlay.qml
     qml/components/SimpleAppComboBox.qml

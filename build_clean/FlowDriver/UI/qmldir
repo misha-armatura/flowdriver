@@ -1,0 +1,19 @@
+module FlowDriver.UI
+typeinfo flowdriver.qmltypes
+prefer :/FlowDriver/UI/
+RequestBuilder 1.0 qml/RequestBuilder.qml
+ResponseViewer 1.0 qml/ResponseViewer.qml
+BodyEditor 1.0 qml/BodyEditor.qml
+AuthEditor 1.0 qml/AuthEditor.qml
+ExportDialog 1.0 qml/ExportDialog.qml
+ModernCard 1.0 qml/components/ModernCard.qml
+ErrorBanner 1.0 qml/components/ErrorBanner.qml
+LoadingOverlay 1.0 qml/components/LoadingOverlay.qml
+SimpleAppComboBox 1.0 qml/components/SimpleAppComboBox.qml
+SimpleAppTextField 1.0 qml/components/SimpleAppTextField.qml
+SimpleAppButton 1.0 qml/components/SimpleAppButton.qml
+Colors 1.0 qml/theme/Colors.qml
+Spacing 1.0 qml/theme/Spacing.qml
+Typography 1.0 qml/theme/Typography.qml
+depends QtQuick
+

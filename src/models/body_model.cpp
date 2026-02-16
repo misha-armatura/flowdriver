@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 #include "../../include/models/body_model.hpp"
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -12,12 +15,10 @@ BodyModel::BodyModel(QObject* parent)
     , m_content()
     , m_contentType()
 {
-    std::cout << "BodyModel constructed, this: " << this << std::endl;
 }
 
 void BodyModel::setContent(const QString& content) {
     if (m_content != content) {
-        std::cout << "BodyModel::setContent called with: " << content.toStdString() << " this: " << this << std::endl;
         m_content = content;
         emit contentChanged();
     }

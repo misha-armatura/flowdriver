@@ -1,0 +1,2 @@
+/usr/bin/ar qc libflowdriver_proto.a CMakeFiles/flowdriver_proto.dir/flowdriver_proto_autogen/mocs_compilation.cpp.o CMakeFiles/flowdriver_proto.dir/flowdriver.pb.cc.o CMakeFiles/flowdriver_proto.dir/flowdriver.grpc.pb.cc.o
+/usr/bin/ranlib libflowdriver_proto.a

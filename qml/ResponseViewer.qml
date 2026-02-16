@@ -1,3 +1,6 @@
+// Copyright (c) 2025 FlowDriver Contributors
+// SPDX-License-Identifier: MIT
+
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -306,7 +309,6 @@ Rectangle {
                                 
                                 // Update text with formatted content
                                 responseBodyArea.text = responseText
-                                console.log("Response updated, formatted text length:", responseText.length)
                             }
                         }
                     }
@@ -519,7 +521,6 @@ Rectangle {
     function copyToClipboard() {
         if (responseModel) {
             // TODO: Implement clipboard functionality
-            console.log("Copy to clipboard requested")
         }
     }
 } 

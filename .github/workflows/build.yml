@@ -49,12 +49,17 @@ jobs:
       run: |
         mkdir build
         cd build
-        cmake .. -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON
+        cmake .. -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON -DBUILD_TESTING=ON
 
     - name: Build
       run: |
         cd build
         make -j$(nproc)
+
+    - name: Run smoke tests
+      run: |
+        cd build
+        ctest -R smoke --output-on-failure
 
     - name: Package
       run: |
