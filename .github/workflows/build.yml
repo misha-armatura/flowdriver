@@ -113,7 +113,14 @@ jobs:
       run: |
         cd build/bin
         # Create app bundle with dependencies
+        set +e
         macdeployqt flowdriver.app -qmldir=../../qml -codesign=-
+        DEPLOY_STATUS=$?
+        set -e
+        if [ ! -x flowdriver.app/Contents/MacOS/flowdriver ]; then
+          echo "macdeployqt did not produce a runnable app bundle"
+          exit "$DEPLOY_STATUS"
+        fi
 
         # Copy all Homebrew libraries that are dynamically linked
         mkdir -p flowdriver.app/Contents/Frameworks
@@ -152,6 +159,8 @@ jobs:
 
         # Add rpath
         install_name_tool -add_rpath "@executable_path/../Frameworks" flowdriver.app/Contents/MacOS/flowdriver || true
+
+        find flowdriver.app/Contents/Frameworks -type f \( -name "*.dylib" -o -name "*.framework" \) -exec codesign --force --sign - {} \; || true
 
         # Ad-hoc sign to avoid "damaged" error
         codesign --force --deep --sign - flowdriver.app
