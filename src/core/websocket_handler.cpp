@@ -148,9 +148,8 @@ void WebSocketHandler::connect(const RequestConfig& config) {
                 m_ws = std::move(ws);
             }
 
-            // Start reading
+            m_connected = true;
             doRead();
-            
             emit connected();
 
         } catch (const boost::system::system_error& e) {
@@ -163,7 +162,8 @@ void WebSocketHandler::connect(const RequestConfig& config) {
     }
 
 RequestResult WebSocketHandler::execute(const RequestConfig& config) {
-        if (m_ws.valueless_by_exception() || !std::visit([](const auto& ws) { return ws != nullptr; }, m_ws)) {
+        if (!m_connected.load() || m_ws.valueless_by_exception() ||
+            !std::visit([](const auto& ws) { return ws != nullptr; }, m_ws)) {
             throw Error(ErrorCode::NETWORK_ERROR, "WebSocket not connected");
         }
 
@@ -206,10 +206,13 @@ void WebSocketHandler::cancel() {
             std::visit([&ec, &hadConnection](auto& ws) {
                 if (ws) {
                     hadConnection = true;
+                    if (!ws->is_open()) {
+                        return;
+                    }
                     ws->close(websocket::close_code::normal, ec);
-                    ws.reset();
                 }
             }, m_ws);
+            m_connected = false;
             if (hadConnection) {
                 emit disconnected();
             }
@@ -242,24 +245,12 @@ void WebSocketHandler::doRead() {
                             m_readBuffer.consume(bytes_transferred);
                             doRead();
                         } else if (ec == websocket::error::closed) {
-                            const bool hadConnection = std::visit([](const auto& ws) {
-                                return ws != nullptr;
-                            }, m_ws);
-                            std::visit([](auto& ws) {
-                                ws.reset();
-                            }, m_ws);
-                            if (hadConnection) {
+                            if (m_connected.exchange(false)) {
                                 emit disconnected();
                             }
                         } else if (m_errorCallback) {
                             m_errorCallback(Error(ErrorCode::NETWORK_ERROR, ec.message()));
-                            const bool hadConnection = std::visit([](const auto& ws) {
-                                return ws != nullptr;
-                            }, m_ws);
-                            std::visit([](auto& ws) {
-                                ws.reset();
-                            }, m_ws);
-                            if (hadConnection) {
+                            if (m_connected.exchange(false)) {
                                 emit disconnected();
                             }
                         }

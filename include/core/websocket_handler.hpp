@@ -17,6 +17,7 @@
 #include <boost/url/url_view_base.hpp>
 #include <boost/url/url.hpp>
 #include <boost/url/parse.hpp>
+#include <atomic>
 #include <functional>
 #include <string>
 #include <thread>
@@ -94,6 +95,7 @@ private:
     boost::beast::flat_buffer m_readBuffer;
     MessageCallback m_messageCallback;
     ErrorCallback m_errorCallback;
+    std::atomic<bool> m_connected{false};
 };
 
 } // namespace flowdriver 

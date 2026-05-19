@@ -113,7 +113,7 @@ jobs:
       run: |
         cd build/bin
         # Create app bundle with dependencies
-        macdeployqt flowdriver.app -qmldir=../../qml
+        macdeployqt flowdriver.app -qmldir=../../qml -codesign=-
 
         # Copy all Homebrew libraries that are dynamically linked
         mkdir -p flowdriver.app/Contents/Frameworks
