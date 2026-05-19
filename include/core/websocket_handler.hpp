@@ -57,7 +57,7 @@ public:
      * @brief Close the WebSocket connection
      */
     void cancel() override;
-    void validateConfig(const RequestConfig& config) override { /* WebSocket connect validates URL in Impl */ }
+    void validateConfig(const RequestConfig&) override {}
 
     /**
      * @brief Set message handler callback

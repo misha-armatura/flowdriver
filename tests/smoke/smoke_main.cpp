@@ -43,7 +43,8 @@ void expect(bool condition, const std::string& message) {
     }
 }
 
-bool wait_for_future_with_events(std::future<std::string>& future,
+template <typename T>
+bool wait_for_future_with_events(std::future<T>& future,
                                  std::chrono::milliseconds timeout) {
     const auto deadline = std::chrono::steady_clock::now() + timeout;
     while (std::chrono::steady_clock::now() < deadline) {
@@ -159,6 +160,45 @@ public:
         (*response->mutable_headers())["x-smoke"] = "1";
         return grpc::Status::OK;
     }
+
+    grpc::Status StreamBenchmark(grpc::ServerContext*,
+                                 const flowdriver::BenchmarkConfigProto* request,
+                                 grpc::ServerWriter<flowdriver::BenchmarkResultProto>* writer) override {
+        for (int i = 0; i < 2; ++i) {
+            flowdriver::BenchmarkResultProto result;
+            result.set_total_requests(request->iterations() + i);
+            result.set_successful_requests(i + 1);
+            writer->Write(result);
+        }
+        return grpc::Status::OK;
+    }
+
+    grpc::Status UploadRequests(grpc::ServerContext*,
+                                grpc::ServerReader<flowdriver::RequestConfigProto>* reader,
+                                flowdriver::RequestResultProto* response) override {
+        flowdriver::RequestConfigProto request;
+        int count = 0;
+        while (reader->Read(&request)) {
+            ++count;
+        }
+        response->set_status_code(200);
+        response->set_body("uploaded:" + std::to_string(count));
+        return grpc::Status::OK;
+    }
+
+    grpc::Status Chat(grpc::ServerContext*,
+                      grpc::ServerReaderWriter<flowdriver::RequestResultProto,
+                                               flowdriver::RequestConfigProto>* stream) override {
+        flowdriver::RequestConfigProto request;
+        int count = 0;
+        while (stream->Read(&request)) {
+            flowdriver::RequestResultProto response;
+            response.set_status_code(200);
+            response.set_body("chat:" + std::to_string(++count) + ":" + request.method());
+            stream->Write(response);
+        }
+        return grpc::Status::OK;
+    }
 };
 
 class GrpcSmokeServer {
@@ -269,6 +309,137 @@ void run_grpc_unary_smoke_test() {
            "gRPC smoke test: unexpected response body");
 }
 
+void run_grpc_server_streaming_smoke_test() {
+    GrpcSmokeServer server;
+
+    flowdriver::GrpcHandler handler;
+    handler.loadProtoFile(FLOWDRIVER_PROTO_FILE);
+    handler.setService("FlowDriver");
+    handler.setMethod("StreamBenchmark");
+    handler.setEndpoint("127.0.0.1:" + std::to_string(server.port()));
+    handler.setUseSSL(false);
+
+    std::vector<QString> messages;
+    QString stream_error;
+    std::promise<void> finished_promise;
+    auto finished = finished_promise.get_future();
+
+    QObject::connect(&handler, &flowdriver::GrpcHandler::streamMessageReceived,
+                     [&messages](const QString& message) {
+                         messages.push_back(message);
+                     });
+    QObject::connect(&handler, &flowdriver::GrpcHandler::streamFinished,
+                     [&finished_promise] {
+                         try {
+                             finished_promise.set_value();
+                         } catch (const std::future_error&) {
+                         }
+                     });
+    QObject::connect(&handler, &flowdriver::GrpcHandler::streamError,
+                     [&stream_error](const QString& error) {
+                         stream_error = error;
+                     });
+
+    flowdriver::RequestConfig config;
+    config.url = "127.0.0.1:" + std::to_string(server.port());
+    config.body = R"({"iterations":2})";
+    config.timeout = std::chrono::milliseconds(3000);
+    handler.startServerStreaming(config);
+
+    expect(wait_for_future_with_events(finished, std::chrono::milliseconds(3000)),
+           "gRPC server streaming smoke test: stream did not finish");
+    expect(messages.size() == 2, "gRPC server streaming smoke test: expected two messages, got " +
+                                     std::to_string(messages.size()) +
+                                     (stream_error.isEmpty() ? "" : " error=" + stream_error.toStdString()));
+}
+
+void run_grpc_client_streaming_smoke_test() {
+    GrpcSmokeServer server;
+
+    flowdriver::GrpcHandler handler;
+    handler.loadProtoFile(FLOWDRIVER_PROTO_FILE);
+    handler.setService("FlowDriver");
+    handler.setMethod("UploadRequests");
+    handler.setEndpoint("127.0.0.1:" + std::to_string(server.port()));
+    handler.setUseSSL(false);
+
+    std::vector<QString> messages;
+    QString stream_error;
+    std::promise<void> finished_promise;
+    auto finished = finished_promise.get_future();
+
+    QObject::connect(&handler, &flowdriver::GrpcHandler::streamMessageReceived,
+                     [&messages](const QString& message) {
+                         messages.push_back(message);
+                     });
+    QObject::connect(&handler, &flowdriver::GrpcHandler::streamFinished,
+                     [&finished_promise] {
+                         try {
+                             finished_promise.set_value();
+                         } catch (const std::future_error&) {
+                         }
+                     });
+    QObject::connect(&handler, &flowdriver::GrpcHandler::streamError,
+                     [&stream_error](const QString& error) {
+                         stream_error = error;
+                     });
+
+    flowdriver::RequestConfig config;
+    config.url = "127.0.0.1:" + std::to_string(server.port());
+    config.timeout = std::chrono::milliseconds(3000);
+    handler.startClientStreaming(config);
+    handler.sendStreamMessage(R"({"url":"https://example.com","method":"GET"})");
+    handler.sendStreamMessage(R"({"url":"https://example.com","method":"POST"})");
+    handler.finishClientStream();
+
+    expect(wait_for_future_with_events(finished, std::chrono::milliseconds(3000)),
+           "gRPC client streaming smoke test: stream did not finish");
+    expect(!messages.empty() && messages.front().contains("uploaded:2"),
+           "gRPC client streaming smoke test: unexpected response count=" +
+               std::to_string(messages.size()) +
+               (messages.empty() ? "" : " body=" + messages.front().toStdString()) +
+               (stream_error.isEmpty() ? "" : " error=" + stream_error.toStdString()));
+}
+
+void run_grpc_bidirectional_streaming_smoke_test() {
+    GrpcSmokeServer server;
+
+    flowdriver::GrpcHandler handler;
+    handler.loadProtoFile(FLOWDRIVER_PROTO_FILE);
+    handler.setService("FlowDriver");
+    handler.setMethod("Chat");
+    handler.setEndpoint("127.0.0.1:" + std::to_string(server.port()));
+    handler.setUseSSL(false);
+
+    std::vector<QString> messages;
+    std::promise<void> finished_promise;
+    auto finished = finished_promise.get_future();
+
+    QObject::connect(&handler, &flowdriver::GrpcHandler::streamMessageReceived,
+                     [&messages](const QString& message) {
+                         messages.push_back(message);
+                     });
+    QObject::connect(&handler, &flowdriver::GrpcHandler::streamFinished,
+                     [&finished_promise] {
+                         try {
+                             finished_promise.set_value();
+                         } catch (const std::future_error&) {
+                         }
+                     });
+
+    flowdriver::RequestConfig config;
+    config.url = "127.0.0.1:" + std::to_string(server.port());
+    config.timeout = std::chrono::milliseconds(3000);
+    handler.startBidirectionalStreaming(config);
+    handler.sendStreamMessage(R"({"url":"https://example.com","method":"GET"})");
+    handler.sendStreamMessage(R"({"url":"https://example.com","method":"POST"})");
+    handler.finishClientStream();
+
+    expect(wait_for_future_with_events(finished, std::chrono::milliseconds(3000)),
+           "gRPC bidirectional streaming smoke test: stream did not finish");
+    expect(messages.size() == 2, "gRPC bidirectional streaming smoke test: expected two responses");
+}
+
 void run_zeromq_smoke_test() {
     const auto port = reserve_free_port();
     const std::string endpoint = "tcp://127.0.0.1:" + std::to_string(port);
@@ -314,6 +485,9 @@ int main(int argc, char* argv[]) {
         {"REST", &run_rest_smoke_test},
         {"WebSocket", &run_websocket_smoke_test},
         {"gRPC Unary", &run_grpc_unary_smoke_test},
+        {"gRPC Server Streaming", &run_grpc_server_streaming_smoke_test},
+        {"gRPC Client Streaming", &run_grpc_client_streaming_smoke_test},
+        {"gRPC Bidirectional Streaming", &run_grpc_bidirectional_streaming_smoke_test},
         {"ZeroMQ", &run_zeromq_smoke_test},
     };
 

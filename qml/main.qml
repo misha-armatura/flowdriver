@@ -19,24 +19,20 @@ ApplicationWindow {
     minimumWidth: 800
     minimumHeight: 600
 
-    // Main layout
     ColumnLayout {
         anchors.fill: parent
         anchors.bottomMargin: Spacing.footerHeight
         spacing: 0
                
-        // Main content area
         SplitView {
             Layout.fillWidth: true
             Layout.fillHeight: true
             orientation: Qt.Vertical
             
-            // Smooth transitions when protocol changes
             Behavior on opacity {
                 NumberAnimation { duration: Spacing.animationMedium; easing.type: Easing.OutCubic }
             }
             
-            // Request builder section
             Components.ModernCard {
                 SplitView.fillWidth: true
                 SplitView.preferredHeight: parent.height * 0.6
@@ -48,16 +44,20 @@ ApplicationWindow {
                     id: requestBuilder
                     anchors.fill: parent
                     anchors.margins: Spacing.sm
-                    requestManager: requestManager
+                    appState: appState
+                    restController: restController
+                    grpcController: grpcController
+                    webSocketController: webSocketController
+                    zeroMqController: zeroMqController
+                    authModel: authModel
                 }
             }
             
-            // Response section (only for REST)
             Components.ModernCard {
                 SplitView.fillWidth: true
                 SplitView.fillHeight: true
                 SplitView.minimumHeight: 200
-                visible: requestManager.currentProtocol === "REST"
+                visible: appState.currentProtocol === "REST"
                 elevation: Spacing.elevationLow
                 
                 ResponseViewer {
@@ -65,21 +65,20 @@ ApplicationWindow {
                     anchors.fill: parent
                     anchors.margins: 0
                     responseModel: responseModel
-                    requestManager: requestManager
+                    restController: restController
                 }
             }
         }
     }
     
-    // Loading overlay for the entire application
     LoadingOverlay {
         id: appLoadingOverlay
         anchors.fill: parent
         size: LoadingOverlay.Size.Medium
-        isVisible: requestManager.isLoading
+        isVisible: (restController.isLoading || grpcController.isLoading || webSocketController.isLoading || zeroMqController.isLoading)
         message: {
-            if (requestManager.isLoading) {
-                switch(requestManager.currentProtocol) {
+            if ((restController.isLoading || grpcController.isLoading || webSocketController.isLoading || zeroMqController.isLoading)) {
+                switch(appState.currentProtocol) {
                     case "REST": return "📡 Sending REST request..."
                     case "WebSocket": return "🔌 Connecting to WebSocket..."
                     case "ZeroMQ": return "📡 Connecting to ZeroMQ..."
@@ -89,10 +88,9 @@ ApplicationWindow {
             }
             return "Loading..."
         }
-        blocking: requestManager.isLoading
+        blocking: (restController.isLoading || grpcController.isLoading || webSocketController.isLoading || zeroMqController.isLoading)
     }
     
-    // Error banner for application wide error notifications
     ErrorBanner {
         id: appErrorBanner
         anchors {
@@ -106,22 +104,9 @@ ApplicationWindow {
         autoHideDelay: 4000
     }
     
-    // Models for data binding
-    RequestManager {
-        id: requestManager
-        authModel: authModel
-
-        onResponseReceived: function(result) {
-            responseModel.updateResponse(result)
-        }
-
-        // Error handling moved to RequestBuilder.qml to avoid duplicate notifications
-        onErrorOccurred: function(error) {
-            console.error("Request error:", error)
-        }
-
-        Component.onCompleted: {
-        }
+    QtObject {
+        id: appState
+        property string currentProtocol: "REST"
     }
     
     BodyModel {
@@ -148,18 +133,53 @@ ApplicationWindow {
         id: exportDialog
         
         onExportSaved: function(filePath, format, responseData) {
-            requestManager.saveResponseToFile(filePath, format, responseData)
+            restController.saveResponseToFile(filePath, format, responseData)
         }
     }
     
     Connections {
-        target: requestManager
+        target: restController
+        function onResponseReceived(result) {
+            responseModel.updateResponse(result)
+        }
         function onExportRequested(format, response) {
             exportDialog.openForFormat(format, response)
         }
+        function onErrorOccurred(error) {
+            appErrorBanner.showError(error)
+        }
     }
-    
-    // Status bar
+
+    Connections {
+        target: grpcController
+        function onResponseReceived(result) {
+            responseModel.updateResponse(result)
+        }
+        function onStreamMessageReceived(message) {
+            responseModel.updateResponse({ "statusCode": 200, "body": message, "headers": [] })
+        }
+        function onErrorOccurred(error) {
+            appErrorBanner.showError(error)
+        }
+    }
+
+    Connections {
+        target: webSocketController
+        function onErrorOccurred(error) {
+            appErrorBanner.showError(error)
+        }
+    }
+
+    Connections {
+        target: zeroMqController
+        function onResponseReceived(result) {
+            responseModel.updateResponse(result)
+        }
+        function onErrorOccurred(error) {
+            appErrorBanner.showError(error)
+        }
+    }
+
     Rectangle {
         id: statusBar
         anchors.bottom: parent.bottom

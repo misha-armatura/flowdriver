@@ -31,31 +31,41 @@ function(flowdriver_prune_missing_interface_include_dirs target_name)
   endif()
 
   set(_stale_gstreamer_headers "/Library/Frameworks/GStreamer.framework/Headers")
-
-  get_target_property(_include_dirs "${target_name}" INTERFACE_INCLUDE_DIRECTORIES)
-  if(NOT _include_dirs OR _include_dirs STREQUAL "INTERFACE_INCLUDE_DIRECTORIES-NOTFOUND")
-    return()
-  endif()
-
-  set(_filtered_include_dirs "")
-  foreach(_dir IN LISTS _include_dirs)
-    if(_dir MATCHES "GStreamer\\.framework/Headers" AND NOT IS_DIRECTORY "${_stale_gstreamer_headers}")
-      message(WARNING "Pruning stale GStreamer include from imported target ${target_name}: ${_dir}")
+  foreach(_prop IN ITEMS INTERFACE_INCLUDE_DIRECTORIES INTERFACE_SYSTEM_INCLUDE_DIRECTORIES)
+    get_target_property(_include_dirs "${target_name}" "${_prop}")
+    if(NOT _include_dirs OR _include_dirs STREQUAL "${_prop}-NOTFOUND")
       continue()
     endif()
 
-    if(_dir MATCHES "^\\$<")
-      list(APPEND _filtered_include_dirs "${_dir}")
-    elseif(IS_DIRECTORY "${_dir}")
-      list(APPEND _filtered_include_dirs "${_dir}")
-    else()
-      message(WARNING "Pruning missing include dir '${_dir}' from imported target ${target_name}")
+    set(_filtered_include_dirs "")
+    foreach(_dir IN LISTS _include_dirs)
+      if(_dir MATCHES "GStreamer\\.framework/Headers" AND NOT IS_DIRECTORY "${_stale_gstreamer_headers}")
+        message(WARNING "Pruning stale GStreamer include from imported target ${target_name}: ${_dir}")
+        continue()
+      endif()
+
+      if(_dir MATCHES "^\\$<")
+        list(APPEND _filtered_include_dirs "${_dir}")
+      elseif(IS_DIRECTORY "${_dir}")
+        list(APPEND _filtered_include_dirs "${_dir}")
+      else()
+        message(WARNING "Pruning missing include dir '${_dir}' from imported target ${target_name}")
+      endif()
+    endforeach()
+
+    set_target_properties("${target_name}" PROPERTIES
+      "${_prop}" "${_filtered_include_dirs}"
+    )
+  endforeach()
+endfunction()
+
+function(flowdriver_prune_targets_with_prefix prefix)
+  get_property(_all_targets GLOBAL PROPERTY TARGETS)
+  foreach(_target IN LISTS _all_targets)
+    if(_target MATCHES "^${prefix}")
+      flowdriver_prune_missing_interface_include_dirs("${_target}")
     endif()
   endforeach()
-
-  set_target_properties("${target_name}" PROPERTIES
-    INTERFACE_INCLUDE_DIRECTORIES "${_filtered_include_dirs}"
-  )
 endfunction()
 
 function(flowdriver_ensure_openssl_targets)
@@ -131,13 +141,11 @@ function(flowdriver_ensure_openssl_targets)
 endfunction()
 
 find_package(Qt6 REQUIRED COMPONENTS Quick Core Network WebSockets Gui Qml QuickControls2)
-flowdriver_prune_missing_interface_include_dirs(Qt6::Core)
-flowdriver_prune_missing_interface_include_dirs(Qt6::Gui)
-flowdriver_prune_missing_interface_include_dirs(Qt6::Network)
-flowdriver_prune_missing_interface_include_dirs(Qt6::Qml)
-flowdriver_prune_missing_interface_include_dirs(Qt6::Quick)
-flowdriver_prune_missing_interface_include_dirs(Qt6::QuickControls2)
-flowdriver_prune_missing_interface_include_dirs(Qt6::WebSockets)
+if(COMMAND qt_policy)
+  qt_policy(SET QTP0001 NEW)
+  qt_policy(SET QTP0004 NEW)
+endif()
+flowdriver_prune_targets_with_prefix("Qt6::")
 
 # ---- Project includes ---------------------------------------------------------
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
@@ -243,6 +251,7 @@ if(USE_SYSTEM_LIBS)
         INTERFACE_LINK_DIRECTORIES "${ZMQ_LIBRARY_DIRS}"
         INTERFACE_LINK_LIBRARIES "${ZMQ_LINK_LIBRARIES}"
     )
+    flowdriver_prune_missing_interface_include_dirs(ZeroMQ::ZeroMQ)
 
     # Find protoc and grpc_cpp_plugin
     find_program(PROTOC_EXECUTABLE protoc
@@ -378,7 +387,8 @@ endif()
 
 # ---- Protobuf / gRPC codegen -------------------------------------------------
 set(PROTO_FILES "${CMAKE_CURRENT_SOURCE_DIR}/proto/flowdriver.proto")
-set(PROTO_SRC_DIR "${CMAKE_CURRENT_BINARY_DIR}")
+set(PROTO_SRC_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
+file(MAKE_DIRECTORY "${PROTO_SRC_DIR}")
 
 add_custom_command(
   OUTPUT
@@ -468,14 +478,21 @@ target_include_directories(flowdriver_core
 
 # ---- Models library -----------------------------------------------------------
 add_library(flowdriver_models STATIC
-  include/models/request_manager.hpp
+  include/models/controller_utils.hpp
+  include/models/rest_controller.hpp
+  include/models/grpc_controller.hpp
+  include/models/websocket_controller.hpp
+  include/models/zeromq_controller.hpp
   include/models/body_model.hpp
   include/models/headers_model.hpp
   include/models/query_model.hpp
   include/models/response_model.hpp
   include/models/auth_model.hpp
 
-  src/models/request_manager.cpp
+  src/models/rest_controller.cpp
+  src/models/grpc_controller.cpp
+  src/models/websocket_controller.cpp
+  src/models/zeromq_controller.cpp
   src/models/body_model.cpp
   src/models/headers_model.cpp
   src/models/query_model.cpp
@@ -578,12 +595,12 @@ qt_add_qml_module(flowdriver
     qml/components/SimpleAppComboBox.qml
     qml/components/SimpleAppTextField.qml
     qml/components/SimpleAppButton.qml
-    qml/components/qmldir
     qml/theme/Colors.qml
     qml/theme/Spacing.qml
     qml/theme/Typography.qml
-    qml/theme/qmldir
   RESOURCES
+    qml/components/qmldir
+    qml/theme/qmldir
     qml/icons/settings.svg
     qml/icons/add.svg
   IMPORT_PATH

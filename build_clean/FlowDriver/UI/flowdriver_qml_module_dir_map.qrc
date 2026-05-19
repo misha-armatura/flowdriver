@@ -1,6 +1,0 @@
-<RCC>
-  <qresource prefix="/">
-    <file alias="/FlowDriver/UI">/Users/misha/Developer/cpp/flowdriver/build_clean/FlowDriver/UI</file>
-
-  </qresource>
-</RCC>

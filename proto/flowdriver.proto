@@ -75,4 +75,10 @@ service FlowDriver {
   
   // Stream benchmark results in real-time
   rpc StreamBenchmark(BenchmarkConfigProto) returns (stream BenchmarkResultProto) {}
-} 
+
+  // Upload request configs and receive one aggregate result
+  rpc UploadRequests(stream RequestConfigProto) returns (RequestResultProto) {}
+
+  // Exchange request configs and results over one stream
+  rpc Chat(stream RequestConfigProto) returns (stream RequestResultProto) {}
+}

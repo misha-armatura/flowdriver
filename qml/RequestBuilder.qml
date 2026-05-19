@@ -13,44 +13,46 @@ Rectangle {
     id: root
     color: Colors.background
     
-    required property RequestManager requestManager
+    required property var appState
+    required property var restController
+    required property var grpcController
+    required property var webSocketController
+    required property var zeroMqController
+    required property var authModel
     
+    readonly property var connectionController: protocolCombo.currentIndex === 2 ? webSocketController : zeroMqController
+    readonly property bool connectionActive: isWSorZMQ && connectionController && connectionController.isConnected
+    readonly property bool requestActive: restController.isLoading || grpcController.isLoading ||
+                                          webSocketController.isLoading || zeroMqController.isLoading
 
     readonly property bool isWSorZMQ: {
         if (protocolCombo) {
-            return protocolCombo.currentIndex === 2 || protocolCombo.currentIndex === 3  // Websocket or zeromq
+            return protocolCombo.currentIndex === 2 || protocolCombo.currentIndex === 3
         }
         return false
     }
 
-    // Models
     BodyModel { id: bodyModel }
     QueryModel { id: queryModel }
     HeadersModel { id: headersModel }
 
-    // Zeromq properties
     property string currentPattern: "REQ-REP"
     property string currentRole: "REQUESTER"
 
-    // Messages model
     ListModel { id: messagesModel }
 
-    // File dialog for proto files
     FileDialog {
         id: protoFileDialog
         title: "Select Proto File"
         nameFilters: ["Proto files (*.proto)"]
         onAccepted: {
             var path = selectedFile.toString()
-            // Handle both windows and unix paths
             if (Qt.platform.os === "windows") {
-                // Remove file:/// for windows
                 path = path.replace(/^(file:\/{3})/,"")
             } else {
-                // For unix, keep the leading slash
                 path = path.replace(/^(file:\/{2})/,"")
             }
-            requestManager.protoFilePath = path
+            grpcController.protoFilePath = path
         }
     }
 
@@ -59,7 +61,6 @@ Rectangle {
         anchors.margins: Spacing.lg
         spacing: Spacing.lg
 
-        // Protocol selection row
         RowLayout {
             id: protocolRow
             Layout.fillWidth: true
@@ -83,7 +84,7 @@ Rectangle {
                     model: ["🌐 REST", "⚡ gRPC", "🔌 WebSocket", "📡 ZeroMQ"]
                     currentIndex: 0
                     onActivated: function(index) {
-                        requestManager.currentProtocol = ["REST", "gRPC", "WebSocket", "ZeroMQ"][index]
+                        appState.currentProtocol = ["REST", "gRPC", "WebSocket", "ZeroMQ"][index]
                     }
                 }
             }
@@ -91,7 +92,7 @@ Rectangle {
             ColumnLayout {
                 Layout.preferredWidth: 180
                 spacing: 4
-                visible: protocolCombo.currentIndex === 0  // REST
+                visible: protocolCombo.currentIndex === 0
 
                 Text {
                     text: "📝 Method"
@@ -111,7 +112,7 @@ Rectangle {
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                visible: protocolCombo.currentIndex !== 1  // not grpc
+                visible: protocolCombo.currentIndex !== 1
 
                 Text {
                     text: "🌐 URL"
@@ -127,19 +128,18 @@ Rectangle {
                     clearable: true
                     placeholderText: {
                         switch(protocolCombo.currentIndex) {
-                            case 2: return "ws://localhost:8080 or wss://example.com"  // Websocket
-                            case 3: return "tcp://127.0.0.1:5555"  // zeromq
-                            default: return "https://api.example.com"  // REST
+                            case 2: return "ws://localhost:8080 or wss://example.com"
+                            case 3: return "tcp://127.0.0.1:5555"
+                            default: return "https://api.example.com"
                         }
                     }
                 }
             }
 
-            // Proto file selection for grpc - moved to same row as protocol
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                visible: protocolCombo.currentIndex === 1  // grpc
+                visible: protocolCombo.currentIndex === 1
 
                 Text {
                     text: "📜 Proto File"
@@ -152,7 +152,7 @@ Rectangle {
                 SimpleAppTextField {
                     id: protoFileField
                     Layout.fillWidth: true
-                    text: requestManager.protoFilePath
+                    text: grpcController.protoFilePath
                     readOnly: true
                     placeholderText: "Select a .proto file..."
                 }
@@ -161,75 +161,68 @@ Rectangle {
             SimpleAppButton {
                 Layout.preferredWidth: 120
                 Layout.alignment: Qt.AlignBottom
-                visible: protocolCombo.currentIndex === 1  // grpc
+                visible: protocolCombo.currentIndex === 1
                 text: "Browse"
                 emoji: "📁"
                 variant: SimpleAppButton.Variant.Secondary
                 onClicked: protoFileDialog.open()
             }
 
-            // Connect/Send button
             SimpleAppButton {
                 id: sendRequestButton
                 Layout.preferredWidth: 140
                 Layout.alignment: Qt.AlignBottom
                 text: {
-                    if (requestManager.isConnected) return "Disconnect"
+                    if (connectionActive) return "Disconnect"
                     if (isWSorZMQ) return "Connect"
                     return "Send Request"
                 }
                 emoji: {
-                    if (requestManager.isConnected) return "🔌"
+                    if (connectionActive) return "🔌"
                     if (isWSorZMQ) return "🔗"
                     return "🚀"
                 }
-                variant: requestManager.isConnected ? SimpleAppButton.Variant.Destructive : SimpleAppButton.Variant.Primary
-                loading: requestManager.isLoading
-                visible: protocolCombo.currentIndex !== 1  // not grpc
-                enabled: !requestManager.isLoading && urlField.text.length > 0
+                variant: connectionActive ? SimpleAppButton.Variant.Destructive : SimpleAppButton.Variant.Primary
+                loading: requestActive
+                visible: protocolCombo.currentIndex !== 1
+                enabled: !requestActive && urlField.text.length > 0
                          
                 onClicked: {
-                    if (requestManager) {
-                        if (requestManager.isConnected) {
-                            requestManager.disconnect()
-                            return
-                        }
+                    if (connectionActive) {
+                        connectionController.disconnect()
+                        return
+                    }
 
-                        // basic url validation
-                        if (urlField.text.length === 0) {
-                            errorBanner.showError("Please enter a URL")
-                            return
-                        }
+                    if (urlField.text.length === 0) {
+                        errorBanner.showError("Please enter a URL")
+                        return
+                    }
 
-                        if (protocolCombo.currentIndex === 2) {  // Websocket
-                            requestManager.connectWebSocket(urlField.text)
-                        } else if (protocolCombo.currentIndex === 3) {  // zeromq
-                            requestManager.connectZMQ(
-                                urlField.text,
-                                zmqPatternCombo.currentText,
-                                zmqRoleCombo.currentText
-                            )
-                        } else if (protocolCombo.currentIndex === 1) {  // grpc
-                            requestManager.executeGrpcRequest()
-                        } else {  // REST
-                            requestManager.executeRequestWithQuery(
-                                methodCombo.currentValue || "GET",
-                                urlField.text,
-                                headersModel.headers,
-                                bodyModel.content,
-                                queryModel.buildQueryString()
-                            )
-                        }
+                    if (protocolCombo.currentIndex === 2) {
+                        webSocketController.connectToEndpoint(urlField.text)
+                    } else if (protocolCombo.currentIndex === 3) {
+                        zeroMqController.connectToEndpoint(
+                            urlField.text,
+                            zmqPatternCombo.currentText,
+                            zmqRoleCombo.currentText
+                        )
+                    } else {
+                        restController.executeRequestWithQuery(
+                            methodCombo.currentValue || "GET",
+                            urlField.text,
+                            headersModel.headers,
+                            bodyModel.content,
+                            queryModel.buildQueryString()
+                        )
                     }
                 }
             }
         }
 
-        // Zeromq pattern/role selection (only visible for zeromq)
         RowLayout {
             Layout.fillWidth: true
             spacing: Spacing.md
-            visible: protocolCombo.currentIndex === 3  // zeromq
+            visible: protocolCombo.currentIndex === 3
 
             ColumnLayout {
                 Layout.preferredWidth: 200
@@ -248,7 +241,6 @@ Rectangle {
                     Layout.fillWidth: true
                     model: ["REQ-REP", "PUB-SUB", "PUSH-PULL", "DEALER-ROUTER"]
                     onActivated: function(index) {
-                        // Update the role combo box based on the selected pattern
                         var patterns = ["REQ-REP", "PUB-SUB", "PUSH-PULL", "DEALER-ROUTER"]
                         switch(patterns[index]) {
                             case "REQ-REP":
@@ -284,29 +276,27 @@ Rectangle {
                 SimpleAppComboBox {
                     id: zmqRoleCombo
                     Layout.fillWidth: true
-                    model: ["REQUESTER", "REPLIER"]  // default for REQ-REP
+                    model: ["REQUESTER", "REPLIER"]
                 }
             }
 
-            Item { Layout.fillWidth: true }  // spacer
+            Item { Layout.fillWidth: true }
         }
 
-        // GRPC controls - wrapped in scrollview
         ScrollView {
-            visible: protocolCombo.currentIndex === 1  // grpc
+            visible: protocolCombo.currentIndex === 1
             Layout.fillWidth: true
             Layout.fillHeight: true
-            contentWidth: availableWidth  // Ensure content fills full width
+            contentWidth: availableWidth
             clip: true
             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
             ScrollBar.vertical.policy: ScrollBar.AsNeeded
-            wheelEnabled: true  // Enable wheel scrolling
+            wheelEnabled: true
 
             ColumnLayout {
                 width: parent.parent.width  // Use ScrollView's width, not contentItem
                 spacing: Spacing.md
 
-            // Endpoint configuration
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Spacing.md
@@ -326,9 +316,9 @@ Rectangle {
                     SimpleAppTextField {
                         id: endpointField
                         Layout.fillWidth: true
-                        text: requestManager.grpcEndpoint
+                        text: grpcController.endpoint
                         placeholderText: "localhost:50051"
-                        onTextChanged: requestManager.grpcEndpoint = text
+                        onTextChanged: grpcController.endpoint = text
                     }
                 }
 
@@ -341,18 +331,17 @@ Rectangle {
                     variant: sslCheckbox.checked ? SimpleAppButton.Variant.Primary : SimpleAppButton.Variant.Secondary
                     onClicked: {
                         sslCheckbox.checked = !sslCheckbox.checked
-                        requestManager.grpcUseSSL = sslCheckbox.checked
+                        grpcController.useSSL = sslCheckbox.checked
                     }
                 }
 
                 CheckBox {
                     id: sslCheckbox
-                    checked: requestManager.grpcUseSSL
-                    visible: false  // Hidden, controlled by button
+                    checked: grpcController.useSSL
+                    visible: false
                 }
             }
 
-            // GRPC service and method selection
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Spacing.md
@@ -372,19 +361,19 @@ Rectangle {
                     SimpleAppComboBox {
                         id: serviceCombo
                         Layout.fillWidth: true
-                        model: requestManager.availableGrpcServices
+                        model: grpcController.availableServices
                         enabled: model.length > 0
 
                         Component.onCompleted: {
                             if (model.length > 0) {
                                 currentIndex = 0
-                                requestManager.setGrpcService(model[0])
+                                grpcController.setService(model[0])
                             }
                         }
 
                         onActivated: function(index) {
                             if (model[index]) {
-                                requestManager.setGrpcService(model[index])
+                                grpcController.setService(model[index])
                             }
                         }
                     }
@@ -405,24 +394,22 @@ Rectangle {
                     SimpleAppComboBox {
                         id: grpcMethodCombo
                         Layout.fillWidth: true
-                        model: requestManager.currentGrpcMethods
+                        model: grpcController.currentMethods
                         enabled: serviceCombo.currentIndex >= 0 && model.length > 0
                         onActivated: function(index) {
                             if (model[index]) {
-                                requestManager.setGrpcMethod(model[index])
+                                grpcController.setMethod(model[index])
                             }
                         }
                     }
                 }
             }
 
-            // Method stream type display and controls
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Spacing.md
                 visible: serviceCombo.currentIndex >= 0 && grpcMethodCombo.currentIndex >= 0
                 
-                // Stream Type Display
                 Rectangle {
                     Layout.preferredWidth: 200
                     Layout.preferredHeight: 44
@@ -444,7 +431,7 @@ Rectangle {
                         }
                         
                         Text {
-                            text: requestManager.currentMethodStreamType
+                            text: grpcController.currentMethodStreamType
                             font.pixelSize: 14
                             font.weight: Font.Medium
                             color: Colors.backgroundText
@@ -454,7 +441,6 @@ Rectangle {
                     }
                 }
                 
-                // GRPC execute button
                 SimpleAppButton {
                     Layout.preferredWidth: 140
                     text: "Execute"
@@ -463,30 +449,83 @@ Rectangle {
                     enabled: serviceCombo.currentIndex >= 0 && 
                             grpcMethodCombo.currentIndex >= 0 &&
                             endpointField.text.length > 0 &&
-                            requestManager.grpcUnaryMethodSelected &&
-                            !requestManager.isLoading
-                    loading: requestManager.isLoading
+                            grpcController.unaryMethodSelected &&
+                            !grpcController.isLoading
+                    loading: grpcController.isLoading
                     
                     onClicked: {
-                        requestManager.executeGrpcRequest(grpcRequestBody.text)
+                        grpcController.executeUnary(grpcRequestBody.text)
                     }
                 }
                 
                 Item { Layout.fillWidth: true }
             }
 
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
                 visible: serviceCombo.currentIndex >= 0 &&
                          grpcMethodCombo.currentIndex >= 0 &&
-                         !requestManager.grpcUnaryMethodSelected
-                text: "Beta note: gRPC streaming methods are currently disabled. Use a unary method."
-                color: Colors.warning
-                font.pixelSize: 12
-                wrapMode: Text.WordWrap
+                         !grpcController.unaryMethodSelected
+                spacing: Spacing.sm
+
+                SimpleAppButton {
+                    Layout.preferredWidth: 150
+                    text: grpcController.streamingActive ? "Streaming" : "Start Stream"
+                    emoji: "▶"
+                    variant: SimpleAppButton.Variant.Primary
+                    enabled: !grpcController.streamingActive && endpointField.text.length > 0
+                    onClicked: {
+                        if (grpcController.currentMethodStreamType.indexOf("Server") >= 0) {
+                            grpcController.startServerStreaming(grpcRequestBody.text)
+                        } else if (grpcController.currentMethodStreamType.indexOf("Client") >= 0) {
+                            grpcController.startClientStreaming()
+                        } else {
+                            grpcController.startBidirectionalStreaming()
+                        }
+                    }
+                }
+
+                SimpleAppTextField {
+                    id: grpcStreamMessageInput
+                    Layout.fillWidth: true
+                    placeholderText: "Stream message JSON"
+                    enabled: grpcController.streamingActive &&
+                             grpcController.currentMethodStreamType.indexOf("Server") < 0
+                    onAccepted: grpcSendStreamButton.clicked()
+                }
+
+                SimpleAppButton {
+                    id: grpcSendStreamButton
+                    Layout.preferredWidth: 100
+                    text: "Send"
+                    emoji: "📤"
+                    variant: SimpleAppButton.Variant.Secondary
+                    enabled: grpcStreamMessageInput.enabled && grpcStreamMessageInput.text.length > 0
+                    onClicked: {
+                        grpcController.sendStreamMessage(grpcStreamMessageInput.text)
+                        grpcStreamMessageInput.text = ""
+                    }
+                }
+
+                SimpleAppButton {
+                    Layout.preferredWidth: 100
+                    text: "Finish"
+                    emoji: "■"
+                    variant: SimpleAppButton.Variant.Secondary
+                    enabled: grpcController.streamingActive
+                    onClicked: grpcController.finishClientStream()
+                }
+
+                SimpleAppButton {
+                    Layout.preferredWidth: 100
+                    text: "Cancel"
+                    emoji: "✕"
+                    variant: SimpleAppButton.Variant.Destructive
+                    enabled: grpcController.streamingActive
+                    onClicked: grpcController.cancelStream()
+                }
             }
 
-            // Request body editor
             ColumnLayout {
                 Layout.fillWidth: true
                 spacing: Spacing.sm
@@ -525,7 +564,6 @@ Rectangle {
                 }
             }
 
-            // SSL credentials (PEM) — optional
             GridLayout {
                 Layout.fillWidth: true
                 visible: sslCheckbox.checked
@@ -541,7 +579,6 @@ Rectangle {
                     color: Colors.backgroundText
                 }
 
-                // Root CA - takes full width
                 ColumnLayout {
                     Layout.columnSpan: 2
                     Layout.fillWidth: true
@@ -578,7 +615,6 @@ Rectangle {
                     }
                 }
                 
-                // Client cert
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Spacing.xs
@@ -614,7 +650,6 @@ Rectangle {
                     }
                 }
                 
-                // Client key
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: Spacing.xs
@@ -656,27 +691,24 @@ Rectangle {
                     text: "Apply SSL Credentials"
                     emoji: "🔒"
                     variant: SimpleAppButton.Variant.Secondary
-                    onClicked: requestManager.setGrpcSslPem(rootCertPem.text, clientCertPem.text, clientKeyPem.text)
+                    onClicked: grpcController.setSslPem(rootCertPem.text, clientCertPem.text, clientKeyPem.text)
                 }
             }
             }
         }
 
-        // Stack for different protocol views
         StackLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
-            visible: protocolCombo.currentIndex !== 1 // Hide for gRPC
+            visible: protocolCombo.currentIndex !== 1
             currentIndex: protocolCombo.currentIndex === 0 ? 0 : 1
 
-            // Rest view
             ColumnLayout {
                 spacing: Spacing.md
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 visible: protocolCombo.currentIndex === 0
 
-                // Custom tab bar using SimpleAppButtons
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: Spacing.xs
@@ -719,7 +751,6 @@ Rectangle {
 
                     Item { Layout.fillWidth: true }
 
-                    // Export controls in the same row
                     SimpleAppComboBox {
                         id: exportFormatCombo
                         Layout.preferredWidth: 140
@@ -737,7 +768,7 @@ Rectangle {
                         onClicked: {
                             var formats = ["JSON", "CSV", "HTML"]
                             try {
-                                requestManager.exportResponse(formats[exportFormatCombo.currentIndex])
+                                restController.exportResponse(formats[exportFormatCombo.currentIndex])
                             } catch (error) {
                                 errorBanner.showError("Export failed: " + error.toString())
                             }
@@ -745,7 +776,6 @@ Rectangle {
                     }
                 }
 
-                // Hidden tabbar for state management
                 TabBar {
                     id: tabBar
                     visible: false
@@ -757,11 +787,9 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    // -------------------- HEADERS TAB --------------------
                     ColumnLayout {
                         spacing: Spacing.md
 
-                        // Title row
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
@@ -780,14 +808,12 @@ Rectangle {
                             }
                         }
 
-                        // === Unified table ===
                         Item {
                             id: headersTable
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
 
-                            // shared metrics
                             property int rowH: 44
                             property int headerH: 36
                             property int padCell: 12
@@ -820,7 +846,6 @@ Rectangle {
                                         anchors.fill: parent
                                         spacing: 0
 
-                                        // HEADER
                                         Rectangle {
                                             Layout.fillWidth: true
                                             height: headersTable.headerH
@@ -876,7 +901,6 @@ Rectangle {
                                             Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: Colors.outlineVariant }
                                         }
 
-                                        // ROWS
                                         ScrollView {
                                             id: sv
                                             Layout.fillWidth: true
@@ -884,7 +908,6 @@ Rectangle {
                                             clip: true
                                             background: null
 
-                                            // remove default gutters
                                             leftPadding: 0; rightPadding: 0; topPadding: 0; bottomPadding: 0
                                             contentWidth: availableWidth
 
@@ -913,7 +936,6 @@ Rectangle {
                                                             anchors.fill: parent
                                                             spacing: 0
 
-                                                            // CHECK
                                                             Item {
                                                                 Layout.preferredWidth: headersTable.colCheck
                                                                 Layout.fillHeight: true
@@ -927,7 +949,6 @@ Rectangle {
 
                                                             Rectangle { Layout.preferredWidth: headersTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
 
-                                                            // KEY
                                                             Item {
                                                                 Layout.preferredWidth: headersTable.colKey
                                                                 Layout.fillHeight: true
@@ -947,7 +968,6 @@ Rectangle {
 
                                                             Rectangle { Layout.preferredWidth: headersTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
 
-                                                            // VALUE
                                                             Item {
                                                                 Layout.preferredWidth: headersTable.colValue
                                                                 Layout.fillHeight: true
@@ -967,7 +987,6 @@ Rectangle {
 
                                                             Rectangle { Layout.preferredWidth: headersTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
 
-                                                            // ACTIONS
                                                             Item {
                                                                 Layout.preferredWidth: headersTable.colActions
                                                                 Layout.fillHeight: true
@@ -992,7 +1011,6 @@ Rectangle {
                                                     }
                                                 }
 
-                                                // Empty state
                                                 Item {
                                                     width: parent.width
                                                     height: 100
@@ -1013,18 +1031,15 @@ Rectangle {
                         }
                     }
 
-                    // -------------------- BODY TAB --------------------
                     BodyEditor {
                         id: bodyEditor
                         model: bodyModel
                         clip: true
                     }
 
-                    // -------------------- QUERY TAB --------------------
                     ColumnLayout {
                         spacing: Spacing.md
 
-                        // Title row
                         RowLayout {
                             Layout.fillWidth: true
                             Text {
@@ -1043,14 +1058,12 @@ Rectangle {
                             }
                         }
 
-                        // === Unified table ===
                         Item {
                             id: queryTable
                             Layout.fillWidth: true
                             Layout.fillHeight: true
                             clip: true
 
-                            // identical metrics
                             property int rowH: 44
                             property int headerH: 36
                             property int padCell: 12
@@ -1083,7 +1096,6 @@ Rectangle {
                                         anchors.fill: parent
                                         spacing: 0
 
-                                        // HEADER
                                         Rectangle {
                                             Layout.fillWidth: true
                                             height: queryTable.headerH
@@ -1139,7 +1151,6 @@ Rectangle {
                                             Rectangle { anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; height: 1; color: Colors.outlineVariant }
                                         }
 
-                                        // ROWS
                                         ScrollView {
                                             id: sqv
                                             Layout.fillWidth: true
@@ -1174,7 +1185,6 @@ Rectangle {
                                                             anchors.fill: parent
                                                             spacing: 0
 
-                                                            // CHECK
                                                             Item {
                                                                 Layout.preferredWidth: queryTable.colCheck
                                                                 Layout.fillHeight: true
@@ -1189,7 +1199,6 @@ Rectangle {
 
                                                             Rectangle { Layout.preferredWidth: queryTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
 
-                                                            // KEY
                                                             Item {
                                                                 Layout.preferredWidth: queryTable.colKey
                                                                 Layout.fillHeight: true
@@ -1209,7 +1218,6 @@ Rectangle {
 
                                                             Rectangle { Layout.preferredWidth: queryTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
 
-                                                            // VALUE
                                                             Item {
                                                                 Layout.preferredWidth: queryTable.colValue
                                                                 Layout.fillHeight: true
@@ -1229,7 +1237,6 @@ Rectangle {
 
                                                             Rectangle { Layout.preferredWidth: queryTable.colSep; Layout.fillHeight: true; color: Colors.outlineVariant }
 
-                                                            // ACTIONS
                                                             Item {
                                                                 Layout.preferredWidth: queryTable.colActions
                                                                 Layout.fillHeight: true
@@ -1254,7 +1261,6 @@ Rectangle {
                                                     }
                                                 }
 
-                                                // Empty state
                                                 Item {
                                                     width: parent.width
                                                     height: 100
@@ -1275,24 +1281,21 @@ Rectangle {
                         }
                     }
 
-                    // -------------------- AUTH TAB --------------------
                     AuthEditor {
                         id: authEditor
-                        model: requestManager.authModel
+                        model: authModel
                         clip: true
                     }
                 }
             }
 
-            // Websocket/Zeromq view (unchanged)
 
             ColumnLayout {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 spacing: Spacing.md
-                visible: protocolCombo.currentIndex === 2 || protocolCombo.currentIndex === 3  // Websocket or zeromq
+                visible: protocolCombo.currentIndex === 2 || protocolCombo.currentIndex === 3
 
-                // Messages header
                 RowLayout {
                     Layout.fillWidth: true
 
@@ -1315,13 +1318,11 @@ Rectangle {
                     }
                 }
 
-                // Messages container
                 SplitView {
                     orientation: Qt.Vertical
                     Layout.fillWidth: true
                     Layout.fillHeight: true
 
-                    // Messages list
                     Rectangle {
                         SplitView.fillWidth: true
                         SplitView.fillHeight: true
@@ -1336,7 +1337,6 @@ Rectangle {
                             anchors.margins: 16
                             spacing: Spacing.sm
 
-                            // Messages list
                             ListView {
                                 id: messagesListView
                                 Layout.fillWidth: true
@@ -1354,7 +1354,6 @@ Rectangle {
                                     }
                                 }
 
-                                // Track if we are at the bottom when user scrolls manually
                                 property bool atYEnd: true
                                 onMovementStarted: {
                                     atYEnd = contentY + height >= contentHeight;
@@ -1401,7 +1400,6 @@ Rectangle {
                                     }
                                 }
 
-                                // Empty state message
                                 Text {
                                     anchors.centerIn: parent
                                     text: "No messages yet...\\nConnect and start sending messages to see them here."
@@ -1414,7 +1412,6 @@ Rectangle {
                         }
                     }
 
-                    // Message input section
                     Rectangle {
                         SplitView.fillWidth: true
                         SplitView.preferredHeight: 72
@@ -1431,7 +1428,7 @@ Rectangle {
                             anchors.topMargin: 12
                             anchors.bottomMargin: 12
                             spacing: Spacing.sm
-                            enabled: requestManager.isConnected
+                            enabled: connectionActive
 
                             Text {
                                 text: "💬 Message"
@@ -1459,15 +1456,10 @@ Rectangle {
                                 visible: protocolCombo.currentIndex !== 1
                                 enabled: messageInput.text.length > 0
                                 onClicked: {
-                                    if (protocolCombo.currentIndex === 2) {  // Websocket
-                                        requestManager.sendWebSocketMessage(messageInput.text)
-                                    } else if (protocolCombo.currentIndex === 3) {  // zeromq
-                                        requestManager.executeZMQRequest(
-                                            "SEND",
-                                            urlField.text,
-                                            zmqRoleCombo.currentText,
-                                            messageInput.text
-                                        )
+                                    if (protocolCombo.currentIndex === 2) {
+                                        webSocketController.sendMessage(messageInput.text)
+                                    } else if (protocolCombo.currentIndex === 3) {
+                                        zeroMqController.sendMessage(urlField.text, zmqRoleCombo.currentText, messageInput.text)
                                     }
                                     messageInput.text = ""
                                 }
@@ -1480,15 +1472,46 @@ Rectangle {
 
     }
 
-    // Error toast - floats above all content
     ErrorBanner {
         id: errorBanner
         autoHideDelay: 5000
     }
 
-    // Connect error handling
     Connections {
-        target: requestManager
+        target: restController
+        function onErrorOccurred(error) {
+            errorBanner.showError(error)
+        }
+    }
+
+    Connections {
+        target: grpcController
+        function onErrorOccurred(error) {
+            errorBanner.showError(error)
+        }
+    }
+
+    Connections {
+        target: webSocketController
+        function onMessageSent(message) {
+            messagesModel.append({ "direction": "Sent", "message": message, "timestamp": new Date().toLocaleTimeString() })
+        }
+        function onMessageReceived(message) {
+            messagesModel.append({ "direction": "Received", "message": message, "timestamp": new Date().toLocaleTimeString() })
+        }
+        function onErrorOccurred(error) {
+            errorBanner.showError(error)
+        }
+    }
+
+    Connections {
+        target: zeroMqController
+        function onMessageSent(message) {
+            messagesModel.append({ "direction": "Sent", "message": message, "timestamp": new Date().toLocaleTimeString() })
+        }
+        function onMessageReceived(message) {
+            messagesModel.append({ "direction": "Received", "message": message, "timestamp": new Date().toLocaleTimeString() })
+        }
         function onErrorOccurred(error) {
             errorBanner.showError(error)
         }

@@ -61,11 +61,22 @@ jobs:
         cd build
         ctest -R smoke --output-on-failure
 
+    - name: Verify executable
+      run: |
+        ./build/bin/flowdriver --version
+
     - name: Package
       run: |
         cd build
         strip bin/flowdriver
         tar -czf flowdriver-linux-x86_64.tar.gz -C bin flowdriver
+
+    - name: Verify artifact
+      run: |
+        mkdir artifact-smoke
+        tar -xzf build/flowdriver-linux-x86_64.tar.gz -C artifact-smoke
+        test -x artifact-smoke/flowdriver
+        artifact-smoke/flowdriver --version
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
@@ -93,6 +104,10 @@ jobs:
       run: |
         cd build
         make -j$(sysctl -n hw.ncpu)
+
+    - name: Verify executable
+      run: |
+        ./build/bin/flowdriver.app/Contents/MacOS/flowdriver --version
 
     - name: Package
       run: |
@@ -144,6 +159,11 @@ jobs:
         # Create DMG
         hdiutil create -volname "FlowDriver" -srcfolder flowdriver.app -ov -format UDZO flowdriver-macos-arm64.dmg
 
+    - name: Verify artifact
+      run: |
+        test -f build/bin/flowdriver-macos-arm64.dmg
+        hdiutil verify build/bin/flowdriver-macos-arm64.dmg
+
     - name: Upload artifact
       uses: actions/upload-artifact@v4
       with:
@@ -193,12 +213,22 @@ jobs:
         cd build
         cmake --build . --config Release --parallel
 
+    - name: Verify executable
+      run: |
+        .\build\bin\Release\flowdriver.exe --version
+
     - name: Package
       run: |
         cd build/bin/Release
         # Qt deploy tool will copy necessary DLLs
         windeployqt flowdriver.exe --qmldir ../../../qml --release --no-translations
         7z a flowdriver-windows-x64.zip flowdriver.exe *.dll
+
+    - name: Verify artifact
+      run: |
+        cd build/bin/Release
+        7z l flowdriver-windows-x64.zip
+        if (-not (Test-Path flowdriver.exe)) { throw "flowdriver.exe missing" }
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4

@@ -12,9 +12,8 @@ Rectangle {
     color: Colors.background
     
     property ResponseModel responseModel
-    property var requestManager: null
+    property var restController: null
     
-    // Response content processing
     readonly property string responseText: responseModel ? getFormattedResponse() : ""
     readonly property bool hasResponse: responseModel && responseModel.statusCode > 0
     readonly property bool hasError: responseModel && responseModel.error !== ""
@@ -25,7 +24,6 @@ Rectangle {
         anchors.margins: Spacing.md
         spacing: Spacing.md
 
-        // Response status bar
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 60
@@ -42,7 +40,6 @@ Rectangle {
                 anchors.margins: Spacing.md
                 spacing: Spacing.md
                 
-                // Status code with color coding
                 Rectangle {
                     Layout.preferredWidth: 60
                     Layout.preferredHeight: 24
@@ -59,7 +56,6 @@ Rectangle {
                     }
                 }
                 
-                // Status text
                 Text {
                     Layout.alignment: Qt.AlignVCenter
                     text: getStatusText()
@@ -69,11 +65,9 @@ Rectangle {
                 
                 Item { Layout.fillWidth: true }
                 
-                // Performance metrics
                 RowLayout {
                     spacing: Spacing.lg
                     
-                    // Response time
                     Column {
                         Layout.alignment: Qt.AlignVCenter
                         spacing: Spacing.xs
@@ -90,7 +84,6 @@ Rectangle {
                         }
                     }
                     
-                    // Response size
                     Column {
                         Layout.alignment: Qt.AlignVCenter
                         spacing: Spacing.xs
@@ -107,7 +100,6 @@ Rectangle {
                         }
                     }
                     
-                    // Content type
                     Column {
                         Layout.alignment: Qt.AlignVCenter
                         spacing: Spacing.xs
@@ -125,7 +117,6 @@ Rectangle {
                     }
                 }
                 
-                // Export button
                 SimpleAppButton {
                     Layout.preferredWidth: 100
                     Layout.alignment: Qt.AlignTop
@@ -157,7 +148,7 @@ Rectangle {
                         MenuItem {
                             text: "💾 Save as JSON"
                             font.pixelSize: 14
-                            onTriggered: if(requestManager) requestManager.exportResponse("JSON")
+                            onTriggered: if (restController) restController.exportResponse("JSON")
                             
                             background: Rectangle {
                                 color: parent.hovered ? Colors.surfaceVariant : "transparent"
@@ -167,7 +158,7 @@ Rectangle {
                         MenuItem {
                             text: "🌐 Save as HTML"
                             font.pixelSize: 14
-                            onTriggered: if(requestManager) requestManager.exportResponse("HTML")
+                            onTriggered: if (restController) restController.exportResponse("HTML")
                             
                             background: Rectangle {
                                 color: parent.hovered ? Colors.surfaceVariant : "transparent"
@@ -189,7 +180,6 @@ Rectangle {
             }
         }
         
-        // Response tabs
         TabBar {
             id: responseTabBar
             Layout.fillWidth: true
@@ -262,14 +252,12 @@ Rectangle {
             }
         }
 
-        // Response content
         StackLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             currentIndex: responseTabBar.currentIndex
             visible: hasResponse
 
-            // Body tab with syntax highlighting
             ModernCard {
                 elevation: Spacing.elevationLow
                 
@@ -289,7 +277,6 @@ Rectangle {
                         color: hasError ? Colors.error : getTextColor()
                         background: null
                         
-                        // Use PlainText for formatted JSON to preserve formatting
                         textFormat: Text.PlainText
                         
                         Component.onCompleted: {
@@ -301,13 +288,11 @@ Rectangle {
                         Connections {
                             target: responseModel
                             function onResponseChanged() {
-                                // Reset scroll position safely
                                 var scrollView = responseBodyArea.parent.parent
                                 if (scrollView && scrollView.ScrollBar && scrollView.ScrollBar.vertical) {
                                     scrollView.ScrollBar.vertical.position = 0
                                 }
                                 
-                                // Update text with formatted content
                                 responseBodyArea.text = responseText
                             }
                         }
@@ -315,7 +300,6 @@ Rectangle {
                 }
             }
 
-            // Headers tab
             ModernCard {
                 elevation: Spacing.elevationLow
                 
@@ -361,7 +345,6 @@ Rectangle {
                 }
             }
             
-            // Raw tab
             ModernCard {
                 elevation: Spacing.elevationLow
                 
@@ -384,7 +367,6 @@ Rectangle {
             }
         }
         
-        // Empty state
         Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -418,7 +400,6 @@ Rectangle {
         }
     }
     
-    // Utility functions
     function getContentType() {
         if (!responseModel || !responseModel.headers) return "Unknown"
         
@@ -462,7 +443,6 @@ Rectangle {
     
     function getResponseSize() {
         if (!responseModel) return 0
-        // Approximate size by UTF-16 length * 2 (not exact for UTF-8), avoids TextEncoder
         return responseText ? responseText.length * 2 : 0
     }
     
@@ -488,7 +468,6 @@ Rectangle {
         if (!jsonText || jsonText.length === 0) return ""
         
         try {
-            // Simple json syntax highlighting
             let highlighted = jsonText
                 .replace(/"([^"]+)":/g, `<span style="color: ${Colors.primary};">"$1":</span>`)
                 .replace(/:\s*"([^"]*)"/g, ': <span style="color: ${Colors.success};">"$1"</span>')
@@ -506,21 +485,21 @@ Rectangle {
         
         try {
             if (contentType === "JSON") {
-                // Try to parse and format JSON with proper indentation
                 const parsed = JSON.parse(responseModel.body)
                 return JSON.stringify(parsed, null, 4)
             }
         } catch (e) {
             console.log("JSON parse error:", e)
-            // If parsing fails, return original
         }
         
         return responseModel.body
     }
     
     function copyToClipboard() {
-        if (responseModel) {
-            // TODO: Implement clipboard functionality
+        if (responseModel && responseBodyArea) {
+            responseBodyArea.selectAll()
+            responseBodyArea.copy()
+            responseBodyArea.deselect()
         }
     }
 } 

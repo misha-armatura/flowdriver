@@ -1,7 +1,17 @@
 # Prerequisites
 *.d
+.DS_Store
 *.user
-build/*
+build/
+build_*/
+build-*/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+compile_commands.json
+CTestTestfile.cmake
+DartConfiguration.tcl
+Testing/
 cmake/*
 CLAUDE*
 

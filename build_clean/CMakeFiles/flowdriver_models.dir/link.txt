@@ -1,2 +1,0 @@
-/usr/bin/ar qc libflowdriver_models.a CMakeFiles/flowdriver_models.dir/flowdriver_models_autogen/mocs_compilation.cpp.o CMakeFiles/flowdriver_models.dir/src/models/request_manager.cpp.o CMakeFiles/flowdriver_models.dir/src/models/body_model.cpp.o CMakeFiles/flowdriver_models.dir/src/models/headers_model.cpp.o CMakeFiles/flowdriver_models.dir/src/models/query_model.cpp.o CMakeFiles/flowdriver_models.dir/src/models/response_model.cpp.o CMakeFiles/flowdriver_models.dir/src/models/auth_model.cpp.o
-/usr/bin/ranlib libflowdriver_models.a
