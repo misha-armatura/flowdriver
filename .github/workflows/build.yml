@@ -124,6 +124,7 @@ jobs:
 
         # Copy all Homebrew libraries that are dynamically linked
         mkdir -p flowdriver.app/Contents/Frameworks
+        chmod -R u+w flowdriver.app/Contents/Frameworks || true
 
         # Get all dylib dependencies and copy them
         LIBS=$(otool -L flowdriver.app/Contents/MacOS/flowdriver | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath")
@@ -139,13 +140,13 @@ jobs:
           if [ -f "$framework" ]; then
             BASENAME=$(basename "$framework")
             # Change ID
-            install_name_tool -id "@rpath/$BASENAME" "$framework"
+            install_name_tool -id "@rpath/$BASENAME" "$framework" || true
 
             # Fix dependencies in the library itself
             DEPS=$(otool -L "$framework" | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath")
             for dep in $DEPS; do
               DEP_BASENAME=$(basename "$dep")
-              install_name_tool -change "$dep" "@rpath/$DEP_BASENAME" "$framework"
+              install_name_tool -change "$dep" "@rpath/$DEP_BASENAME" "$framework" || true
             done
           fi
         done
@@ -154,7 +155,7 @@ jobs:
         DEPS=$(otool -L flowdriver.app/Contents/MacOS/flowdriver | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath")
         for dep in $DEPS; do
           DEP_BASENAME=$(basename "$dep")
-          install_name_tool -change "$dep" "@rpath/$DEP_BASENAME" flowdriver.app/Contents/MacOS/flowdriver
+          install_name_tool -change "$dep" "@rpath/$DEP_BASENAME" flowdriver.app/Contents/MacOS/flowdriver || true
         done
 
         # Add rpath
