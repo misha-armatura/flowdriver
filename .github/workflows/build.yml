@@ -127,7 +127,7 @@ jobs:
         chmod -R u+w flowdriver.app/Contents/Frameworks || true
 
         # Get all dylib dependencies and copy them
-        LIBS=$(otool -L flowdriver.app/Contents/MacOS/flowdriver | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath")
+        LIBS=$(otool -L flowdriver.app/Contents/MacOS/flowdriver | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath" || true)
         for lib in $LIBS; do
           if [ -f "$lib" ]; then
             cp "$lib" flowdriver.app/Contents/Frameworks/
@@ -143,7 +143,7 @@ jobs:
             install_name_tool -id "@rpath/$BASENAME" "$framework" || true
 
             # Fix dependencies in the library itself
-            DEPS=$(otool -L "$framework" | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath")
+            DEPS=$(otool -L "$framework" | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath" || true)
             for dep in $DEPS; do
               DEP_BASENAME=$(basename "$dep")
               install_name_tool -change "$dep" "@rpath/$DEP_BASENAME" "$framework" || true
@@ -152,7 +152,7 @@ jobs:
         done
 
         # Fix main executable
-        DEPS=$(otool -L flowdriver.app/Contents/MacOS/flowdriver | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath")
+        DEPS=$(otool -L flowdriver.app/Contents/MacOS/flowdriver | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath" || true)
         for dep in $DEPS; do
           DEP_BASENAME=$(basename "$dep")
           install_name_tool -change "$dep" "@rpath/$DEP_BASENAME" flowdriver.app/Contents/MacOS/flowdriver || true
