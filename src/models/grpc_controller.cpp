@@ -234,14 +234,20 @@ void GrpcController::applyAuthAndSsl() {
 void GrpcController::connectStreamingSignals() {
     connect(&m_handler, &GrpcHandler::streamMessageReceived,
             this, &GrpcController::streamMessageReceived, Qt::UniqueConnection);
-    connect(&m_handler, &GrpcHandler::streamFinished, this, [this] {
-        setStreamingActive(false);
-        emit streamFinished();
-    }, Qt::UniqueConnection);
-    connect(&m_handler, &GrpcHandler::streamError, this, [this](const QString& error) {
-        setStreamingActive(false);
-        emit errorOccurred(error);
-    }, Qt::UniqueConnection);
+    connect(&m_handler, &GrpcHandler::streamFinished,
+            this, &GrpcController::handleStreamFinished, Qt::UniqueConnection);
+    connect(&m_handler, &GrpcHandler::streamError,
+            this, &GrpcController::handleStreamError, Qt::UniqueConnection);
+}
+
+void GrpcController::handleStreamFinished() {
+    setStreamingActive(false);
+    emit streamFinished();
+}
+
+void GrpcController::handleStreamError(const QString& error) {
+    setStreamingActive(false);
+    emit errorOccurred(error);
 }
 
 void GrpcController::setStreamingActive(bool active) {

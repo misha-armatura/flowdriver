@@ -4,6 +4,13 @@ FlowDriver
 FlowDriver is a desktop API testing client for REST, gRPC, WebSocket, and ZeroMQ.
 It is built with Qt 6 and modern C++.
 
+Beta Target
+-----------
+
+The current beta distribution target is Ubuntu 24.04.
+
+macOS and Windows builds exist as manual CI targets, but they are experimental for now and are not part of the default beta release path. Ubuntu is the platform we build, smoke-test, package, and publish by default.
+
 Features
 --------
 
@@ -11,12 +18,9 @@ Features
 - gRPC unary and streaming calls from user-loaded `.proto` files.
 - WebSocket connect/send/receive flows.
 - ZeroMQ REQ/REP, PUB/SUB, PUSH/PULL, and DEALER/ROUTER patterns.
-- Cross-platform desktop builds for Ubuntu, macOS, and Windows.
 
-Build
------
-
-### Ubuntu 24.04
+Build On Ubuntu
+---------------
 
 ```bash
 sudo apt-get update
@@ -37,41 +41,55 @@ ctest --test-dir build --output-on-failure
 ./build/bin/flowdriver
 ```
 
-### macOS
+Ubuntu Beta Artifact
+--------------------
 
-```bash
-brew install qt6 grpc protobuf boost zeromq cppzmq nlohmann-json
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DCMAKE_PREFIX_PATH=/opt/homebrew/opt/qt
-cmake --build build --parallel
-ctest --test-dir build --output-on-failure
-open build/bin/flowdriver.app
-```
-
-### Windows
-
-Install Visual Studio 2022, Qt 6, and vcpkg, then:
-
-```powershell
-C:\vcpkg\vcpkg install grpc:x64-windows protobuf:x64-windows boost-url:x64-windows zeromq:x64-windows cppzmq:x64-windows nlohmann-json:x64-windows abseil:x64-windows --recurse
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON -DCMAKE_TOOLCHAIN_FILE=C:/vcpkg/scripts/buildsystems/vcpkg.cmake
-cmake --build build --config Release --parallel
-.\build\bin\Release\flowdriver.exe
-```
-
-Release Artifacts
------------------
-
-GitHub Actions builds:
+GitHub Actions publishes:
 
 - `flowdriver-linux-x86_64.tar.gz`
-- `flowdriver-macos-arm64.dmg`
-- `flowdriver-windows-x64.zip`
 
-Create a release by pushing a version tag:
+The archive contains:
+
+- `flowdriver` executable
+- `flowdriver.desktop`
+- `icons/hicolor/scalable/apps/flowdriver.svg`
+- `README.txt`
+
+Run it directly:
 
 ```bash
-git tag v0.9.0
-git push origin v0.9.0
+tar -xzf flowdriver-linux-x86_64.tar.gz
+cd flowdriver-linux-x86_64
+./flowdriver
+```
+
+Optional desktop launcher install:
+
+```bash
+mkdir -p ~/.local/share/applications ~/.local/share/icons/hicolor/scalable/apps
+cp flowdriver.desktop ~/.local/share/applications/
+cp icons/hicolor/scalable/apps/flowdriver.svg ~/.local/share/icons/hicolor/scalable/apps/
+update-desktop-database ~/.local/share/applications 2>/dev/null || true
+```
+
+Manual macOS / Windows Checks
+-----------------------------
+
+The CI workflow can still run macOS and Windows manually from GitHub Actions with `workflow_dispatch` inputs:
+
+- `build_macos=true`
+- `build_windows=true`
+
+These jobs are useful for compatibility checks, but they do not block the Ubuntu beta release.
+
+Create A Beta Release
+---------------------
+
+After Ubuntu CI is green:
+
+```bash
+git tag v0.9.0-beta.1
+git push origin v0.9.0-beta.1
 ```
 
 Development Notes
@@ -80,11 +98,13 @@ Development Notes
 - `core/` contains protocol implementations.
 - `models/` contains Qt/QML-facing controllers and models.
 - `qml/` contains the application UI.
+- `cmake/Dependencies.cmake` contains dependency compatibility logic.
+- `packaging/linux/` contains the Ubuntu beta package metadata.
 - `proto/` contains FlowDriver's internal smoke-test service definition.
 
 Troubleshooting
 ---------------
 
-- If CMake finds the wrong Qt, pass `-DCMAKE_PREFIX_PATH=/opt/homebrew/opt/qt` on macOS or the matching Qt install path on Windows.
+- If CMake finds the wrong Qt on macOS, pass `-DCMAKE_PREFIX_PATH=/opt/homebrew/opt/qt`.
 - If Homebrew dependencies move after upgrades, remove the build directory and configure again.
 - If protobuf errors mention incompatible generated code, remove `build/` so protobuf files are regenerated with the current `protoc`.

@@ -12,8 +12,6 @@ compile_commands.json
 CTestTestfile.cmake
 DartConfiguration.tcl
 Testing/
-cmake/*
-CLAUDE*
 
 
 # Compiled Object files

@@ -79,6 +79,9 @@ private:
     void connectStreamingSignals();
     void setStreamingActive(bool active);
 
+    void handleStreamFinished();
+    void handleStreamError(const QString& error);
+
     bool m_isLoading{false};
     bool m_streamingActive{false};
     QStringList m_services;

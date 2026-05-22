@@ -19,6 +19,12 @@ ApplicationWindow {
     minimumWidth: 800
     minimumHeight: 600
 
+    property var restControllerRef: restController
+    property var grpcControllerRef: grpcController
+    property var webSocketControllerRef: webSocketController
+    property var zeroMqControllerRef: zeroMqController
+    property var authModelRef: authModel
+
     ColumnLayout {
         anchors.fill: parent
         anchors.bottomMargin: Spacing.footerHeight
@@ -45,11 +51,11 @@ ApplicationWindow {
                     anchors.fill: parent
                     anchors.margins: Spacing.sm
                     appState: appState
-                    restController: restController
-                    grpcController: grpcController
-                    webSocketController: webSocketController
-                    zeroMqController: zeroMqController
-                    authModel: authModel
+                    restController: mainWindow.restControllerRef
+                    grpcController: mainWindow.grpcControllerRef
+                    webSocketController: mainWindow.webSocketControllerRef
+                    zeroMqController: mainWindow.zeroMqControllerRef
+                    authModel: mainWindow.authModelRef
                 }
             }
             

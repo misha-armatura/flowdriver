@@ -8,6 +8,17 @@ on:
   pull_request:
     branches: [ master, develop ]
   workflow_dispatch:
+    inputs:
+      build_macos:
+        description: 'Build macOS DMG'
+        required: false
+        default: false
+        type: boolean
+      build_windows:
+        description: 'Build Windows ZIP'
+        required: false
+        default: false
+        type: boolean
 
 jobs:
   build-ubuntu:
@@ -69,14 +80,22 @@ jobs:
       run: |
         cd build
         strip bin/flowdriver
-        tar -czf flowdriver-linux-x86_64.tar.gz -C bin flowdriver
+        mkdir -p flowdriver-linux-x86_64/icons/hicolor/scalable/apps
+        cp bin/flowdriver flowdriver-linux-x86_64/
+        cp ../packaging/linux/flowdriver.desktop flowdriver-linux-x86_64/
+        cp ../packaging/linux/flowdriver.svg flowdriver-linux-x86_64/icons/hicolor/scalable/apps/
+        cp ../packaging/linux/README.txt flowdriver-linux-x86_64/README.txt
+        tar -czf flowdriver-linux-x86_64.tar.gz flowdriver-linux-x86_64
 
     - name: Verify artifact
       run: |
         mkdir artifact-smoke
         tar -xzf build/flowdriver-linux-x86_64.tar.gz -C artifact-smoke
-        test -x artifact-smoke/flowdriver
-        artifact-smoke/flowdriver --version
+        test -x artifact-smoke/flowdriver-linux-x86_64/flowdriver
+        test -f artifact-smoke/flowdriver-linux-x86_64/flowdriver.desktop
+        test -f artifact-smoke/flowdriver-linux-x86_64/icons/hicolor/scalable/apps/flowdriver.svg
+        test -f artifact-smoke/flowdriver-linux-x86_64/README.txt
+        artifact-smoke/flowdriver-linux-x86_64/flowdriver --version
 
     - name: Upload artifact
       uses: actions/upload-artifact@v4
@@ -85,6 +104,7 @@ jobs:
         path: build/flowdriver-linux-x86_64.tar.gz
 
   build-macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_macos
     runs-on: macos-14  # macOS on Apple Silicon
 
     steps:
@@ -181,6 +201,7 @@ jobs:
         path: build/bin/flowdriver-macos-arm64.dmg
 
   build-windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_windows
     runs-on: windows-latest
 
     steps:
@@ -247,7 +268,7 @@ jobs:
         path: build/bin/Release/flowdriver-windows-x64.zip
 
   release:
-    needs: [build-ubuntu, build-macos, build-windows]
+    needs: [build-ubuntu]
     runs-on: ubuntu-latest
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
@@ -266,8 +287,6 @@ jobs:
       with:
         files: |
           artifacts/flowdriver-linux-x86_64/flowdriver-linux-x86_64.tar.gz
-          artifacts/flowdriver-macos-arm64/flowdriver-macos-arm64.dmg
-          artifacts/flowdriver-windows-x64/flowdriver-windows-x64.zip
         draft: false
         prerelease: false
         generate_release_notes: true

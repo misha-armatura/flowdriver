@@ -14,6 +14,9 @@
         <file>theme/Typography.qml</file>
         <file>theme/qmldir</file>
         <file>RequestBuilder.qml</file>
+        <file>GrpcRequestPanel.qml</file>
+        <file>RestOptionsPanel.qml</file>
+        <file>SocketMessagesPanel.qml</file>
         <file>ResponseViewer.qml</file>
         <file>AuthEditor.qml</file>
         <file>BodyEditor.qml</file>

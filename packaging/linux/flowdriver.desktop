@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=FlowDriver
+Comment=Desktop API testing client for REST, gRPC, WebSocket, and ZeroMQ
+Exec=flowdriver
+Icon=flowdriver
+Terminal=false
+Categories=Development;Network;Qt;
+StartupNotify=true
