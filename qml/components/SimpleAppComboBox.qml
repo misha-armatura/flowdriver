@@ -12,20 +12,16 @@ Item {
     property alias currentIndex: comboBox.currentIndex
     property alias currentText: comboBox.currentText
     property string label: ""
-    property string emoji: ""
     property bool required: false
 
-    // Signals
     signal activated(int index)
     
-    // Layout
     implicitWidth: 200
-    implicitHeight: label !== "" ? 70 : 44
+    implicitHeight: label !== "" ? 62 : 36
     
-    // Label
     Text {
         id: labelText
-        text: emoji + (emoji !== "" ? " " : "") + label + (required ? " *" : "")
+        text: label + (required ? " *" : "")
         font.pixelSize: 12
         font.weight: Font.Medium
         color: Colors.surfaceVariantText
@@ -41,7 +37,7 @@ Item {
         anchors.top: label !== "" ? labelText.bottom : parent.top
         anchors.topMargin: label !== "" ? 4 : 0
         width: parent.width
-        height: 44
+        height: 36
 
         // Hide default indicator
         indicator: Item {}
@@ -90,7 +86,7 @@ Item {
                 anchors.right: parent.right
                 anchors.rightMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
-                text: comboBox.popup.visible ? "▲" : "▼"
+                text: comboBox.popup.visible ? "^" : "v"
                 font.pixelSize: 10
                 color: Colors.surfaceVariantText
             }
@@ -127,10 +123,11 @@ Item {
                 implicitHeight: contentHeight
                 model: comboBox.delegateModel
                 currentIndex: comboBox.highlightedIndex
+                ScrollBar.vertical: FlowScrollBar {}
                 
                 delegate: ItemDelegate {
-                    width: ListView.view.width
-                    height: 44
+                    width: Math.max(0, ListView.view.width - 12)
+                    height: 36
                     
                     required property var model
                     required property int index

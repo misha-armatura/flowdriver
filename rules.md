@@ -9,10 +9,10 @@
 - Components should be self-contained and reusable
 
 ### QML Naming Conventions
-- Component files: PascalCase (e.g., `RequestBuilder.qml`)
+- Component files: PascalCase (e.g., `FlowCockpit.qml`)
 - Property names: camelCase (e.g., `isConnected`)
 - Signal names: camelCase with `on` prefix in handlers (e.g., `onClicked`)
-- ID names: camelCase (e.g., `requestBuilder`)
+- ID names: camelCase (e.g., `flowCockpit`)
 
 ### QML Layout Guidelines
 - Use `Layout.fillWidth/fillHeight` over fixed dimensions

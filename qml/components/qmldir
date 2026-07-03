@@ -13,4 +13,5 @@ AppButton 1.0 AppButton.qml
 AppTextField 1.0 AppTextField.qml
 AppCard 1.0 AppCard.qml
 AppComboBox 1.0 AppComboBox.qml
-AppDialog 1.0 AppDialog.qml 
+AppDialog 1.0 AppDialog.qml
+FlowScrollBar 1.0 FlowScrollBar.qml

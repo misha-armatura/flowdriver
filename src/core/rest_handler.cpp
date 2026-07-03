@@ -204,6 +204,20 @@ void RestHandler::setSSLContext(std::shared_ptr<ssl::context> ctx) {
     m_sslCtx = ctx;
 }
 
+void RestHandler::configureSsl(const std::string& root_ca_path, bool insecure_skip_verify) {
+    m_sslCtx = std::make_shared<ssl::context>(ssl::context::tlsv12_client);
+    if (insecure_skip_verify) {
+        m_sslCtx->set_verify_mode(ssl::verify_none);
+        return;
+    }
+    m_sslCtx->set_verify_mode(ssl::verify_peer);
+    if (!root_ca_path.empty()) {
+        m_sslCtx->load_verify_file(root_ca_path);
+    } else {
+        m_sslCtx->set_default_verify_paths();
+    }
+}
+
 void RestHandler::cancel() {
     // Implement if needed
 }

@@ -36,6 +36,7 @@ public:
 
     // SSL configuration using Beast's SSL context
     void setSSLContext(std::shared_ptr<boost::asio::ssl::context> ctx);
+    void configureSsl(const std::string& root_ca_path, bool insecure_skip_verify);
     
     // Add connection pooling
     void setMaxConnections(size_t max_connections);

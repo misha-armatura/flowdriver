@@ -44,12 +44,14 @@ public:
     void setAuthModel(AuthModel* model);
 
     Q_INVOKABLE void loadProtoFile(const QString& path);
+    Q_INVOKABLE void loadServerReflection();
     Q_INVOKABLE void setService(const QString& service);
     Q_INVOKABLE void setMethod(const QString& method);
     Q_INVOKABLE QStringList getMethods(const QString& service) const;
     Q_INVOKABLE QString getMethodStreamType(const QString& service, const QString& method) const;
     Q_INVOKABLE void setSslPem(const QString& rootCertPem, const QString& clientCertPem,
                                const QString& clientKeyPem);
+    Q_INVOKABLE void applyCertificateProfile(const QVariantMap& profile);
     Q_INVOKABLE void executeUnary(const QString& requestBody);
     Q_INVOKABLE void startServerStreaming(const QString& requestBody);
     Q_INVOKABLE void startClientStreaming();

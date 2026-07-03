@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include "core/grpc_handler.hpp"
+#include "grpc_reflection_v1alpha.pb.h"
 #include "core/error.hpp"
 #include <chrono>
 #include <thread>
@@ -10,10 +11,12 @@
 #include <google/protobuf/compiler/importer.h>
 #include <google/protobuf/dynamic_message.h>
 #include <google/protobuf/util/json_util.h>
+#include <google/protobuf/descriptor.pb.h>
 #include <iostream>
 #include <filesystem>
 #include <nlohmann/json.hpp>
 #include <utility>
+#include <unordered_set>
 
 namespace {
     inline auto JsonStringToMessage(const std::string& json_string, google::protobuf::Message* message) {
@@ -40,9 +43,11 @@ GrpcHandler::GrpcHandler(QObject* parent)
     , m_sourceTree(std::make_unique<google::protobuf::compiler::DiskSourceTree>())
     , m_errorCollector(std::make_unique<ErrorCollector>())
     , m_messageFactory(std::make_unique<google::protobuf::DynamicMessageFactory>())
+    , m_descriptorPool(m_importer ? m_importer->pool() : nullptr)
     , m_streamingCq(std::make_unique<grpc::CompletionQueue>())
 {
     m_importer = std::make_unique<google::protobuf::compiler::Importer>(m_sourceTree.get(), m_errorCollector.get());
+    resetDescriptorState(m_importer->pool());
 }
 
 GrpcHandler::~GrpcHandler() {
@@ -58,23 +63,230 @@ void GrpcHandler::loadProtoFile(const std::string& path) {
         std::filesystem::path proto_path(path);
         auto proto_dir = proto_path.parent_path().string();
         auto proto_file = proto_path.filename().string();
-        
+
         m_sourceTree = std::make_unique<google::protobuf::compiler::DiskSourceTree>();
         m_sourceTree->MapPath("", proto_dir);
-        
         m_importer = std::make_unique<google::protobuf::compiler::Importer>(m_sourceTree.get(), m_errorCollector.get());
-        
+        resetDescriptorState(m_importer->pool());
+
         m_currentFile = m_importer->Import(proto_file);
         if (!m_currentFile) {
             throw Error(ErrorCode::INVALID_ARGUMENT, "Failed to import proto file");
         }
+        m_reflectedServices.clear();
+        m_serviceMethods.clear();
     } catch (const std::exception& e) {
         throw Error(ErrorCode::INVALID_ARGUMENT, "Failed to load proto file: " + std::string(e.what()));
     }
 }
 
+void GrpcHandler::loadServerReflection() {
+    if (m_endpoint.empty()) {
+        throw Error(ErrorCode::INVALID_ARGUMENT, "gRPC endpoint is empty");
+    }
+    if (!m_channel || !m_genericStub) {
+        createChannel();
+    }
+
+    grpc::ClientContext context;
+    context.set_deadline(std::chrono::system_clock::now() + std::chrono::seconds(15));
+    grpc::CompletionQueue cq;
+    auto stream = m_genericStub->PrepareCall(&context,
+                                             "/grpc.reflection.v1alpha.ServerReflection/ServerReflectionInfo",
+                                             &cq);
+    if (!stream) {
+        throw Error(ErrorCode::NETWORK_ERROR, "Failed to start gRPC reflection call");
+    }
+
+    bool ok = false;
+    stream->StartCall(reinterpret_cast<void*>(1));
+    if (!waitForStreamTag(cq, reinterpret_cast<void*>(1), &ok) || !ok) {
+        throw Error(ErrorCode::NETWORK_ERROR, "Failed to start gRPC reflection stream");
+    }
+
+    auto toBuffer = [](const google::protobuf::Message& message) {
+        std::string bytes;
+        if (!message.SerializeToString(&bytes)) {
+            throw Error(ErrorCode::PARSE_ERROR, "Failed to serialize reflection request");
+        }
+        grpc::Slice slice(bytes);
+        return grpc::ByteBuffer(&slice, 1);
+    };
+
+    auto fromBuffer = [](const grpc::ByteBuffer& buffer) {
+        std::string bytes;
+        std::vector<grpc::Slice> slices;
+        buffer.Dump(&slices);
+        for (const auto& slice : slices) {
+            bytes.append(reinterpret_cast<const char*>(slice.begin()), slice.size());
+        }
+        ::flowdriver::internal::reflection::v1alpha::ServerReflectionResponse response;
+        if (!response.ParseFromString(bytes)) {
+            throw Error(ErrorCode::PARSE_ERROR, "Failed to parse reflection response");
+        }
+        return response;
+    };
+
+    auto requestResponse = [&](const ::flowdriver::internal::reflection::v1alpha::ServerReflectionRequest& request) {
+        grpc::ByteBuffer request_buffer = toBuffer(request);
+        stream->Write(request_buffer, reinterpret_cast<void*>(2));
+        if (!waitForStreamTag(cq, reinterpret_cast<void*>(2), &ok) || !ok) {
+            throw Error(ErrorCode::NETWORK_ERROR, "Failed to write gRPC reflection request");
+        }
+
+        grpc::ByteBuffer response_buffer;
+        stream->Read(&response_buffer, reinterpret_cast<void*>(3));
+        if (!waitForStreamTag(cq, reinterpret_cast<void*>(3), &ok) || !ok) {
+            throw Error(ErrorCode::NETWORK_ERROR, "Failed to read gRPC reflection response");
+        }
+        return fromBuffer(response_buffer);
+    };
+
+    ::flowdriver::internal::reflection::v1alpha::ServerReflectionRequest list_request;
+    list_request.set_list_services("*");
+    auto list_response = requestResponse(list_request);
+    if (list_response.has_error_response()) {
+        throw Error(ErrorCode::NETWORK_ERROR, "gRPC reflection failed: " + list_response.error_response().error_message());
+    }
+
+    std::vector<std::string> services;
+    for (const auto& service : list_response.list_services_response().service()) {
+        const std::string name = service.name();
+        if (name != "grpc.reflection.v1alpha.ServerReflection" &&
+            name != "grpc.reflection.v1.ServerReflection") {
+            services.push_back(name);
+        }
+    }
+    if (services.empty()) {
+        throw Error(ErrorCode::INVALID_STATE, "gRPC reflection returned no application services");
+    }
+
+    std::vector<google::protobuf::FileDescriptorProto> files;
+    std::unordered_set<std::string> seen_files;
+    for (const auto& service : services) {
+        ::flowdriver::internal::reflection::v1alpha::ServerReflectionRequest file_request;
+        file_request.set_file_containing_symbol(service);
+        auto file_response = requestResponse(file_request);
+        if (file_response.has_error_response()) {
+            throw Error(ErrorCode::NETWORK_ERROR, "gRPC reflection failed for " + service + ": " + file_response.error_response().error_message());
+        }
+
+        for (const auto& bytes : file_response.file_descriptor_response().file_descriptor_proto()) {
+            google::protobuf::FileDescriptorProto file;
+            if (!file.ParseFromString(bytes)) {
+                throw Error(ErrorCode::PARSE_ERROR, "Failed to parse reflected file descriptor");
+            }
+            if (seen_files.insert(file.name()).second) {
+                files.push_back(std::move(file));
+            }
+        }
+    }
+
+    stream->WritesDone(reinterpret_cast<void*>(4));
+    waitForStreamTag(cq, reinterpret_cast<void*>(4), &ok);
+    grpc::Status status;
+    stream->Finish(&status, reinterpret_cast<void*>(5));
+    if (waitForStreamTag(cq, reinterpret_cast<void*>(5), &ok) && !status.ok()) {
+        throw Error(ErrorCode::NETWORK_ERROR, "gRPC reflection stream failed: " + status.error_message());
+    }
+
+
+    auto hasRequiredFields = [](const google::protobuf::FileDescriptorProto& file) {
+        auto message_has_required = [](const google::protobuf::DescriptorProto& message, const auto& self) -> bool {
+            for (const auto& field : message.field()) {
+                if (field.label() == google::protobuf::FieldDescriptorProto::LABEL_REQUIRED) {
+                    return true;
+                }
+            }
+            for (const auto& nested : message.nested_type()) {
+                if (self(nested, self)) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        for (const auto& message : file.message_type()) {
+            if (message_has_required(message, message_has_required)) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    for (auto& file : files) {
+        if (file.syntax() == "proto3" && hasRequiredFields(file)) {
+            file.clear_syntax();
+        }
+    }
+
+    auto pool = std::make_unique<google::protobuf::DescriptorPool>();
+    bool progress = true;
+    while (!files.empty() && progress) {
+        progress = false;
+        for (auto it = files.begin(); it != files.end();) {
+            if (pool->BuildFile(*it)) {
+                it = files.erase(it);
+                progress = true;
+            } else {
+                ++it;
+            }
+        }
+    }
+    if (!files.empty()) {
+        throw Error(ErrorCode::PARSE_ERROR, "Failed to build reflected gRPC descriptors");
+    }
+
+    m_reflectionPool = std::move(pool);
+    resetDescriptorState(m_reflectionPool.get());
+    m_reflectedServices = std::move(services);
+    m_serviceMethods.clear();
+    if (!m_reflectedServices.empty()) {
+        m_currentService = findService(m_reflectedServices.front());
+        m_currentFile = m_currentService ? m_currentService->file() : nullptr;
+    }
+}
+
+const google::protobuf::ServiceDescriptor* GrpcHandler::findService(const std::string& service) const {
+    if (!m_descriptorPool) {
+        return nullptr;
+    }
+    if (const auto* service_desc = m_descriptorPool->FindServiceByName(service)) {
+        return service_desc;
+    }
+    if (m_currentFile) {
+        if (const auto* service_desc = m_currentFile->FindServiceByName(service)) {
+            return service_desc;
+        }
+        const size_t dot_pos = service.find('.');
+        if (dot_pos != std::string::npos) {
+            if (const auto* service_desc = m_currentFile->FindServiceByName(service.substr(dot_pos + 1))) {
+                return service_desc;
+            }
+        }
+        const std::string package(m_currentFile->package());
+        if (!package.empty()) {
+            return m_descriptorPool->FindServiceByName(package + "." + service);
+        }
+    }
+    return nullptr;
+}
+
+void GrpcHandler::resetDescriptorState(const google::protobuf::DescriptorPool* pool) {
+    m_descriptorPool = pool;
+    m_currentFile = nullptr;
+    m_currentService = nullptr;
+    m_currentMethod = nullptr;
+    m_messageFactory = std::make_unique<google::protobuf::DynamicMessageFactory>(pool);
+}
+
 QStringList GrpcHandler::getAvailableServices() const {
     QStringList services;
+    if (!m_reflectedServices.empty()) {
+        for (const auto& service : m_reflectedServices) {
+            services.append(QString::fromStdString(service));
+        }
+        return services;
+    }
     if (m_currentFile) {
         for (int i = 0; i < m_currentFile->service_count(); i++) {
             services.append(QString::fromStdString(std::string(m_currentFile->service(i)->full_name())));
@@ -85,60 +297,25 @@ QStringList GrpcHandler::getAvailableServices() const {
 
 QStringList GrpcHandler::getServiceMethods(const std::string& service) const {
     QStringList methods;
-    if (!m_currentFile) {
+    const google::protobuf::ServiceDescriptor* service_desc = findService(service);
+    if (!service_desc) {
         return methods;
     }
 
-    const google::protobuf::ServiceDescriptor* service_desc = m_currentFile->FindServiceByName(service);
-    
-    if (!service_desc) {
-        size_t dot_pos = service.find('.');
-        if (dot_pos != std::string::npos) {
-            std::string service_name = service.substr(dot_pos + 1);
-            service_desc = m_currentFile->FindServiceByName(service_name);
-        } else {
-            std::string package = std::string(m_currentFile->package());
-            if (!package.empty()) {
-                std::string full_name = package + "." + service;
-                service_desc = m_currentFile->FindServiceByName(full_name);
-            }
-        }
+    for (int i = 0; i < service_desc->method_count(); i++) {
+        auto method = service_desc->method(i);
+        methods.append(QString::fromStdString(std::string(method->name())));
     }
-
-    if (service_desc) {
-        for (int i = 0; i < service_desc->method_count(); i++) {
-            auto method = service_desc->method(i);
-            methods.append(QString::fromStdString(std::string(method->name())));
-        }
-    }
-
     return methods;
 }
 
 void GrpcHandler::setService(const std::string& service) {
-    if (!m_currentFile) {
-        throw Error(ErrorCode::INVALID_ARGUMENT, "No proto file loaded");
-    }
-
-    m_currentService = m_currentFile->FindServiceByName(service);
-    
-    if (!m_currentService) {
-        size_t dot_pos = service.find('.');
-        if (dot_pos != std::string::npos) {
-            std::string service_name = service.substr(dot_pos + 1);
-            m_currentService = m_currentFile->FindServiceByName(service_name);
-        } else {
-            std::string package = std::string(m_currentFile->package());
-            if (!package.empty()) {
-                std::string full_name = package + "." + service;
-                m_currentService = m_currentFile->FindServiceByName(full_name);
-            }
-        }
-    }
-
+    m_currentService = findService(service);
     if (!m_currentService) {
         throw Error(ErrorCode::INVALID_ARGUMENT, "Service not found: " + service);
     }
+    m_currentFile = m_currentService->file();
+    m_currentMethod = nullptr;
 }
 
 void GrpcHandler::setMethod(const std::string& method) {
@@ -388,28 +565,16 @@ GrpcStreamType GrpcHandler::determineStreamType(const google::protobuf::MethodDe
 }
 
 GrpcStreamType GrpcHandler::getMethodStreamType(const std::string& service, const std::string& method) const {
-    if (!m_currentFile) {
-        return GrpcStreamType::UNARY;
-    }
-    
-    const google::protobuf::ServiceDescriptor* service_desc = m_currentFile->FindServiceByName(service);
-    if (!service_desc) {
-        std::string package(m_currentFile->package());
-        if (!package.empty()) {
-            std::string full_name = package + "." + service;
-            service_desc = m_currentFile->FindServiceByName(full_name);
-        }
-    }
-    
+    const google::protobuf::ServiceDescriptor* service_desc = findService(service);
     if (!service_desc) {
         return GrpcStreamType::UNARY;
     }
-    
+
     const google::protobuf::MethodDescriptor* method_desc = service_desc->FindMethodByName(method);
     if (!method_desc) {
         return GrpcStreamType::UNARY;
     }
-    
+
     return determineStreamType(method_desc);
 }
 

@@ -7,6 +7,7 @@
 #include "models/auth_model.hpp"
 
 #include <QObject>
+#include <QVariantMap>
 
 namespace flowdriver::ui {
 
@@ -27,6 +28,7 @@ public:
     Q_INVOKABLE void connectToEndpoint(const QString& url);
     Q_INVOKABLE void disconnect();
     Q_INVOKABLE void sendMessage(const QString& message);
+    Q_INVOKABLE void applyCertificateProfile(const QVariantMap& profile);
 
 signals:
     void loadingChanged();

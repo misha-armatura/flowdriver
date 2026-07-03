@@ -1,9 +1,9 @@
 // Copyright (c) 2025 FlowDriver Contributors
 // SPDX-License-Identifier: MIT
 
-#include "models/rest_controller.hpp"
+#include "controllers/rest_controller.hpp"
 #include "core/error.hpp"
-#include "models/controller_utils.hpp"
+#include "support/controller_utils.hpp"
 
 #include <QFile>
 #include <QTextStream>
@@ -197,6 +197,15 @@ void RestController::saveResponseToFile(const QString& filePath, const QString& 
     }
 
     emit exportCompleted();
+}
+
+void RestController::applyCertificateProfile(const QVariantMap& profile) {
+    try {
+        m_handler.configureSsl(toStdString(profile.value("rootCaPath").toString()),
+                               profile.value("insecureSkipVerify").toBool());
+    } catch (const std::exception& e) {
+        emit errorOccurred(QString("Failed to apply REST certificate profile: %1").arg(e.what()));
+    }
 }
 
 bool RestController::validateRequest(const QString& method, const QString& url) {

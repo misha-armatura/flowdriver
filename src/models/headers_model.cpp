@@ -5,6 +5,12 @@
 
 namespace flowdriver::ui {
 
+namespace {
+bool isValidRow(int row, std::size_t size) {
+    return row >= 0 && static_cast<std::size_t>(row) < size;
+}
+} // namespace
+
 HeadersModel::HeadersModel(QObject* parent)
     : QAbstractListModel(parent)
 {
@@ -17,7 +23,7 @@ int HeadersModel::rowCount(const QModelIndex& parent) const {
 }
 
 QVariant HeadersModel::data(const QModelIndex& index, int role) const {
-    if (!index.isValid() || index.row() >= m_headers.size())  return QVariant();
+    if (!index.isValid() || !isValidRow(index.row(), m_headers.size()))  return QVariant();
 
     const Header& header = m_headers[index.row()];
 
@@ -34,7 +40,7 @@ QVariant HeadersModel::data(const QModelIndex& index, int role) const {
 }
 
 bool HeadersModel::setData(const QModelIndex& index, const QVariant& value, int role) {
-    if (!index.isValid() || index.row() >= m_headers.size())
+    if (!index.isValid() || !isValidRow(index.row(), m_headers.size()))
         return false;
 
     Header& header = m_headers[index.row()];
@@ -88,7 +94,7 @@ void HeadersModel::addHeader() {
 }
 
 void HeadersModel::removeHeader(int index) {
-    if (index < 0 || index >= m_headers.size())
+    if (!isValidRow(index, m_headers.size()))
         return;
 
     beginRemoveRows(QModelIndex(), index, index);
@@ -105,7 +111,7 @@ void HeadersModel::clear() {
 }
 
 void HeadersModel::updateValue(int index, const QString& name, const QString& value) {
-    if (index < 0 || index >= m_headers.size())
+    if (!isValidRow(index, m_headers.size()))
         return;
 
     m_headers[index].name = name;
@@ -124,7 +130,7 @@ void HeadersModel::append(const QString& name, const QString& value) {
 }
 
 void HeadersModel::remove(int index) {
-    if (index < 0 || index >= m_headers.size())
+    if (!isValidRow(index, m_headers.size()))
         return;
 
     beginRemoveRows(QModelIndex(), index, index);

@@ -31,7 +31,10 @@ include(cmake/Dependencies.cmake)
 # ---- Project includes ---------------------------------------------------------
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)
 # ---- Protobuf / gRPC codegen -------------------------------------------------
-set(PROTO_FILES "${CMAKE_CURRENT_SOURCE_DIR}/proto/flowdriver.proto")
+set(PROTO_FILES
+  "${CMAKE_CURRENT_SOURCE_DIR}/proto/flowdriver.proto"
+  "${CMAKE_CURRENT_SOURCE_DIR}/proto/grpc_reflection_v1alpha.proto"
+)
 set(PROTO_SRC_DIR "${CMAKE_CURRENT_BINARY_DIR}/generated")
 file(MAKE_DIRECTORY "${PROTO_SRC_DIR}")
 
@@ -41,6 +44,10 @@ add_custom_command(
     "${PROTO_SRC_DIR}/flowdriver.pb.h"
     "${PROTO_SRC_DIR}/flowdriver.grpc.pb.cc"
     "${PROTO_SRC_DIR}/flowdriver.grpc.pb.h"
+    "${PROTO_SRC_DIR}/grpc_reflection_v1alpha.pb.cc"
+    "${PROTO_SRC_DIR}/grpc_reflection_v1alpha.pb.h"
+    "${PROTO_SRC_DIR}/grpc_reflection_v1alpha.grpc.pb.cc"
+    "${PROTO_SRC_DIR}/grpc_reflection_v1alpha.grpc.pb.h"
   COMMAND ${PROTOC_EXECUTABLE}
     --grpc_out=${PROTO_SRC_DIR}
     --cpp_out=${PROTO_SRC_DIR}
@@ -54,6 +61,8 @@ add_custom_command(
 add_library(flowdriver_proto
   ${PROTO_SRC_DIR}/flowdriver.pb.cc
   ${PROTO_SRC_DIR}/flowdriver.grpc.pb.cc
+  ${PROTO_SRC_DIR}/grpc_reflection_v1alpha.pb.cc
+  ${PROTO_SRC_DIR}/grpc_reflection_v1alpha.grpc.pb.cc
 )
 
 target_link_libraries(flowdriver_proto
@@ -122,23 +131,37 @@ target_include_directories(flowdriver_core
     ${CMAKE_CURRENT_BINARY_DIR}
 )
 
-# ---- Models library -----------------------------------------------------------
-add_library(flowdriver_models STATIC
-  include/models/controller_utils.hpp
-  include/models/rest_controller.hpp
-  include/models/grpc_controller.hpp
-  include/models/websocket_controller.hpp
-  include/models/zeromq_controller.hpp
+# ---- QML-facing application layer ---------------------------------------------
+add_library(flowdriver_app STATIC
+  include/support/controller_utils.hpp
+  include/controllers/rest_controller.hpp
+  include/controllers/graphql_controller.hpp
+  include/controllers/grpc_controller.hpp
+  include/controllers/websocket_controller.hpp
+  include/controllers/zeromq_controller.hpp
+  include/models/exchange_timeline_model.hpp
+  include/controllers/flow_controller.hpp
+  include/stores/session_store.hpp
+  include/stores/context_store.hpp
+  include/stores/proto_file_store.hpp
+  include/stores/certificate_store.hpp
   include/models/body_model.hpp
   include/models/headers_model.hpp
   include/models/query_model.hpp
   include/models/response_model.hpp
   include/models/auth_model.hpp
 
-  src/models/rest_controller.cpp
-  src/models/grpc_controller.cpp
-  src/models/websocket_controller.cpp
-  src/models/zeromq_controller.cpp
+  src/controllers/rest_controller.cpp
+  src/controllers/graphql_controller.cpp
+  src/controllers/grpc_controller.cpp
+  src/controllers/websocket_controller.cpp
+  src/controllers/zeromq_controller.cpp
+  src/models/exchange_timeline_model.cpp
+  src/controllers/flow_controller.cpp
+  src/stores/session_store.cpp
+  src/stores/context_store.cpp
+  src/stores/proto_file_store.cpp
+  src/stores/certificate_store.cpp
   src/models/body_model.cpp
   src/models/headers_model.cpp
   src/models/query_model.cpp
@@ -146,13 +169,13 @@ add_library(flowdriver_models STATIC
   src/models/auth_model.cpp
 )
 
-target_include_directories(flowdriver_models
+target_include_directories(flowdriver_app
   PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/include
     ${CMAKE_CURRENT_BINARY_DIR}
 )
 
-target_link_libraries(flowdriver_models
+target_link_libraries(flowdriver_app
   PUBLIC
     flowdriver_core
     flowdriver_proto
@@ -182,7 +205,7 @@ target_include_directories(flowdriver
 
 target_link_libraries(flowdriver
   PRIVATE
-    flowdriver_models
+    flowdriver_app
     flowdriver_core
     flowdriver_proto
     Qt6::Core
@@ -209,8 +232,13 @@ if(BUILD_TESTING)
     FLOWDRIVER_PROTO_FILE="${CMAKE_CURRENT_SOURCE_DIR}/proto/flowdriver.proto"
   )
 
+  target_include_directories(flowdriver_smoke_tests BEFORE PRIVATE
+    ${PROTO_SRC_DIR}
+  )
+
   target_link_libraries(flowdriver_smoke_tests
     PRIVATE
+      flowdriver_app
       flowdriver_core
       flowdriver_proto
       Qt6::Core
@@ -230,20 +258,27 @@ qt_add_qml_module(flowdriver
     src/main.cpp
   QML_FILES
     qml/main.qml
-    qml/RequestBuilder.qml
-    qml/GrpcRequestPanel.qml
-    qml/RestOptionsPanel.qml
-    qml/SocketMessagesPanel.qml
-    qml/ResponseViewer.qml
+    qml/FlowCockpit.qml
+    qml/FlowMap.qml
+    qml/ExchangeTimeline.qml
+    qml/ExchangeInspector.qml
+    qml/Composer.qml
+    qml/resources/ResourcePanel.qml
+    qml/resources/SessionsResource.qml
+    qml/resources/ContextsResource.qml
+    qml/resources/ProtoFilesResource.qml
+    qml/resources/CertificatesResource.qml
+    qml/ProtocolBadge.qml
+    qml/SvgIcon.qml
     qml/BodyEditor.qml
     qml/AuthEditor.qml
-    qml/ExportDialog.qml
     qml/components/ModernCard.qml
     qml/components/ErrorBanner.qml
     qml/components/LoadingOverlay.qml
     qml/components/SimpleAppComboBox.qml
     qml/components/SimpleAppTextField.qml
     qml/components/SimpleAppButton.qml
+    qml/components/FlowScrollBar.qml
     qml/theme/Colors.qml
     qml/theme/Spacing.qml
     qml/theme/Typography.qml

@@ -11,10 +11,17 @@
 #include "models/query_model.hpp"
 #include "models/body_model.hpp"
 #include "models/response_model.hpp"
-#include "models/rest_controller.hpp"
-#include "models/grpc_controller.hpp"
-#include "models/websocket_controller.hpp"
-#include "models/zeromq_controller.hpp"
+#include "controllers/rest_controller.hpp"
+#include "controllers/graphql_controller.hpp"
+#include "controllers/grpc_controller.hpp"
+#include "controllers/websocket_controller.hpp"
+#include "controllers/zeromq_controller.hpp"
+#include "models/exchange_timeline_model.hpp"
+#include "controllers/flow_controller.hpp"
+#include "stores/session_store.hpp"
+#include "stores/context_store.hpp"
+#include "stores/proto_file_store.hpp"
+#include "stores/certificate_store.hpp"
 
 #include <QTextStream>
 
@@ -56,9 +63,16 @@ int main(int argc, char *argv[]) {
     qmlRegisterType<flowdriver::ui::BodyModel>("FlowDriver.UI", 1, 0, "BodyModel");
     qmlRegisterType<flowdriver::ui::ResponseModel>("FlowDriver.UI", 1, 0, "ResponseModel");
     qmlRegisterType<flowdriver::ui::RestController>("FlowDriver.UI", 1, 0, "RestController");
+    qmlRegisterType<flowdriver::ui::GraphqlController>("FlowDriver.UI", 1, 0, "GraphqlController");
     qmlRegisterType<flowdriver::ui::GrpcController>("FlowDriver.UI", 1, 0, "GrpcController");
     qmlRegisterType<flowdriver::ui::WebSocketController>("FlowDriver.UI", 1, 0, "WebSocketController");
     qmlRegisterType<flowdriver::ui::ZeroMqController>("FlowDriver.UI", 1, 0, "ZeroMqController");
+    qmlRegisterType<flowdriver::ui::ExchangeTimelineModel>("FlowDriver.UI", 1, 0, "ExchangeTimelineModel");
+    qmlRegisterType<flowdriver::ui::FlowController>("FlowDriver.UI", 1, 0, "FlowController");
+    qmlRegisterType<flowdriver::ui::SessionStore>("FlowDriver.UI", 1, 0, "SessionStore");
+    qmlRegisterType<flowdriver::ui::ContextStore>("FlowDriver.UI", 1, 0, "ContextStore");
+    qmlRegisterType<flowdriver::ui::ProtoFileStore>("FlowDriver.UI", 1, 0, "ProtoFileStore");
+    qmlRegisterType<flowdriver::ui::CertificateStore>("FlowDriver.UI", 1, 0, "CertificateStore");
     
     flowdriver::ui::AuthModel authModel;
     flowdriver::ui::HeadersModel headersModel;
@@ -66,13 +80,22 @@ int main(int argc, char *argv[]) {
     flowdriver::ui::BodyModel bodyModel;
     flowdriver::ui::ResponseModel responseModel;
     flowdriver::ui::RestController restController;
+    flowdriver::ui::GraphqlController graphqlController;
     flowdriver::ui::GrpcController grpcController;
     flowdriver::ui::WebSocketController webSocketController;
     flowdriver::ui::ZeroMqController zeroMqController;
+    flowdriver::ui::FlowController flowController;
+    flowdriver::ui::SessionStore sessionStore;
+    flowdriver::ui::ContextStore contextStore;
+    flowdriver::ui::ProtoFileStore protoFileStore;
+    flowdriver::ui::CertificateStore certificateStore;
 
     restController.setAuthModel(&authModel);
+    graphqlController.setAuthModel(&authModel);
     grpcController.setAuthModel(&authModel);
     webSocketController.setAuthModel(&authModel);
+    flowController.attach(&restController, &graphqlController, &grpcController, &webSocketController, &zeroMqController);
+    flowController.setContextStore(&contextStore);
     
     engine.rootContext()->setContextProperty("authModel", &authModel);
     engine.rootContext()->setContextProperty("headersModel", &headersModel);
@@ -80,9 +103,16 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("bodyModel", &bodyModel);
     engine.rootContext()->setContextProperty("responseModel", &responseModel);
     engine.rootContext()->setContextProperty("restController", &restController);
+    engine.rootContext()->setContextProperty("graphqlController", &graphqlController);
     engine.rootContext()->setContextProperty("grpcController", &grpcController);
     engine.rootContext()->setContextProperty("webSocketController", &webSocketController);
     engine.rootContext()->setContextProperty("zeroMqController", &zeroMqController);
+    engine.rootContext()->setContextProperty("flowController", &flowController);
+    engine.rootContext()->setContextProperty("timelineModel", flowController.timelineModel());
+    engine.rootContext()->setContextProperty("sessionStore", &sessionStore);
+    engine.rootContext()->setContextProperty("contextStore", &contextStore);
+    engine.rootContext()->setContextProperty("protoFileStore", &protoFileStore);
+    engine.rootContext()->setContextProperty("certificateStore", &certificateStore);
     
     const QUrl url("qrc:/qml/main.qml");
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated,

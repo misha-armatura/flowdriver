@@ -35,6 +35,7 @@ public:
     Q_INVOKABLE void exportResponse(const QString& format);
     Q_INVOKABLE void saveResponseToFile(const QString& filePath, const QString& format,
                                         const QVariantMap& response);
+    Q_INVOKABLE void applyCertificateProfile(const QVariantMap& profile);
 
 signals:
     void loadingChanged();

@@ -8,37 +8,31 @@ import "../theme"
 Button {
     id: root
     
-    property string emoji: ""
     property bool loading: false
     
-    // Button variants
     enum Variant {
-        Primary,        // Green filled button
-        Secondary,      // Light gray filled button  
-        Destructive,    // Red for dangerous actions
-        Plain,          // Text only button
-        Outline         // Outlined button
+        Primary,
+        Secondary,
+        Destructive,
+        Plain,
+        Outline
     }
     property int variant: SimpleAppButton.Variant.Primary
     
-    // Layout
     implicitWidth: Math.max(120, contentItem.implicitWidth + leftPadding + rightPadding)
     implicitHeight: 44
     
-    // Padding
-    leftPadding: 20
-    rightPadding: 20
-    topPadding: 12
-    bottomPadding: 12
+    leftPadding: 16
+    rightPadding: 16
+    topPadding: 9
+    bottomPadding: 9
     
-    // Custom background
     background: Rectangle {
         radius: Spacing.radiusMd
         color: getBackgroundColor()
         border.width: getBorderWidth()
         border.color: getBorderColor()
         
-        // Hover effect
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
@@ -50,7 +44,6 @@ Button {
             }
         }
         
-        // Press effect
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
@@ -62,7 +55,6 @@ Button {
             }
         }
         
-        // Loading overlay
         Rectangle {
             anchors.fill: parent
             radius: parent.radius
@@ -76,17 +68,15 @@ Button {
         }
     }
     
-    // Custom content
     contentItem: Item {
         implicitWidth: contentRow.implicitWidth
         implicitHeight: contentRow.implicitHeight
         
         Row {
             id: contentRow
-            spacing: emoji !== "" ? Spacing.sm : 0
+            spacing: loading ? Spacing.sm : 0
             anchors.centerIn: parent
         
-            // Loading spinner
             Rectangle {
                 width: visible ? 16 : 0
                 height: 16
@@ -115,15 +105,6 @@ Button {
                 }
             }
             
-            // Emoji
-            Text {
-                text: emoji
-                font.pixelSize: 16
-                visible: emoji !== "" && !loading
-                anchors.verticalCenter: parent.verticalCenter
-            }
-            
-            // Button text
             Text {
                 text: root.text
                 font.pixelSize: 14
@@ -136,7 +117,6 @@ Button {
         }
     }
     
-    // Utility functions
     function getBackgroundColor() {
         if (!enabled) return Colors.surfaceVariant
         

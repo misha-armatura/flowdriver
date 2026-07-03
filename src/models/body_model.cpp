@@ -1,7 +1,7 @@
 // Copyright (c) 2025 FlowDriver Contributors
 // SPDX-License-Identifier: MIT
 
-#include "../../include/models/body_model.hpp"
+#include "models/body_model.hpp"
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QJsonParseError>

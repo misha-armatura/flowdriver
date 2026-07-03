@@ -113,12 +113,28 @@ function(flowdriver_ensure_openssl_targets)
   endif()
 endfunction()
 
+if(APPLE)
+  set(_flowdriver_vulkan_headers "${CMAKE_CURRENT_BINARY_DIR}/qt_stub_vulkan_headers")
+  file(MAKE_DIRECTORY "${_flowdriver_vulkan_headers}")
+  set(Vulkan_INCLUDE_DIR "${_flowdriver_vulkan_headers}" CACHE PATH "Qt WrapVulkanHeaders include directory" FORCE)
+endif()
+
 find_package(Qt6 REQUIRED COMPONENTS Quick Core Network WebSockets Gui Qml QuickControls2)
 if(COMMAND qt_policy)
   qt_policy(SET QTP0001 NEW)
   qt_policy(SET QTP0004 NEW)
 endif()
-flowdriver_prune_targets_with_prefix("Qt6::")
+foreach(_qt_target IN ITEMS
+  Qt6::Core
+  Qt6::Gui
+  Qt6::Qml
+  Qt6::Quick
+  Qt6::QuickControls2
+  Qt6::Network
+  Qt6::WebSockets
+)
+  flowdriver_prune_missing_interface_include_dirs("${_qt_target}")
+endforeach()
 
 # ---- Project includes ---------------------------------------------------------
 include_directories(${CMAKE_CURRENT_SOURCE_DIR}/include)

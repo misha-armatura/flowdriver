@@ -44,30 +44,30 @@ TEST_F(RestHandlerTest, ShouldParseValidUrl) {
 }
 ```
 
-#### 🎨 QML Tests (Qt Test)
+#### QML Tests (Qt Test)
 **Location:** `tests/qml/`
 **Framework:** Qt Test + TestCase
 **Target:** QML components and UI logic
 
 ```qml
-// Example: tst_RequestBuilder.qml
+// Example: tst_FlowCockpit.qml
 import QtTest 1.0
 import FlowDriver.UI 1.0
 
 TestCase {
-    name: "RequestBuilder"
+    name: "FlowCockpit"
     
     function test_protocolSwitching() {
         // Test protocol switching functionality
     }
     
-    function test_urlValidation() {
-        // Test URL validation logic
+    function test_timelineSelection() {
+        // Test timeline selection logic
     }
 }
 ```
 
-#### 🔗 Integration Tests
+#### Integration Tests
 **Location:** `tests/integration/`
 **Framework:** GoogleTest
 **Target:** Component interactions
@@ -137,10 +137,10 @@ ctest
 ### Mock Strategy
 ```cpp
 // Mock example for testing
-class MockRequestManager : public RequestManager {
+class MockFlowController : public FlowController {
 public:
-    MOCK_METHOD(void, sendRequest, (const Request&), (override));
-    MOCK_METHOD(void, connectWebSocket, (const QString&), (override));
+    MOCK_METHOD(void, executeRest, (const QString&, const QString&, const QVariantList&, const QString&, const QString&));
+    MOCK_METHOD(void, connectWebSocket, (const QString&));
 };
 ```
 
@@ -161,16 +161,18 @@ public:
 - [ ] `ProtocolHandler` - Protocol abstraction
 
 ### Models
-- [ ] `RequestManager` - Request orchestration
-- [ ] `ResponseModel` - Response data handling
+- [ ] `FlowController` - Flow orchestration and timeline capture
+- [ ] `ExchangeTimelineModel` - Unified exchange event model
 - [ ] `HeadersModel` - Header management
 - [ ] `BodyModel` - Request body handling
 - [ ] `AuthModel` - Authentication data
 - [ ] `QueryModel` - Query parameter handling
 
 ### UI Components
-- [ ] `RequestBuilder` - Request configuration UI
-- [ ] `ResponseViewer` - Response display
+- [ ] `FlowCockpit` - Main flow workspace
+- [ ] `ExchangeTimeline` - Unified event timeline
+- [ ] `ExchangeInspector` - Selected exchange details
+- [ ] `Composer` - Protocol-specific request and frame composer
 - [ ] `HeadersEditor` - Header editing
 - [ ] `BodyEditor` - Body editing
 - [ ] `AuthEditor` - Authentication setup

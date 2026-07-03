@@ -1,9 +1,9 @@
 // Copyright (c) 2025 FlowDriver Contributors
 // SPDX-License-Identifier: MIT
 
-#include "models/websocket_controller.hpp"
+#include "controllers/websocket_controller.hpp"
 #include "core/error.hpp"
-#include "models/controller_utils.hpp"
+#include "support/controller_utils.hpp"
 
 namespace flowdriver::ui {
 
@@ -96,6 +96,15 @@ void WebSocketController::sendMessage(const QString& message) {
         }
     } catch (const Error& e) {
         emit errorOccurred(QString::fromStdString(e.what()));
+    }
+}
+
+void WebSocketController::applyCertificateProfile(const QVariantMap& profile) {
+    try {
+        m_handler.configureSsl(toStdString(profile.value("rootCaPath").toString()),
+                               profile.value("insecureSkipVerify").toBool());
+    } catch (const std::exception& e) {
+        emit errorOccurred(QString("Failed to apply WebSocket certificate profile: %1").arg(e.what()));
     }
 }
 

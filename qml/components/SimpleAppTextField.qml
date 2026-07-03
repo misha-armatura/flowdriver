@@ -8,35 +8,29 @@ import "../theme"
 Item {
     id: root
     
-    // Public properties
     property alias text: textField.text
     property alias placeholderText: textField.placeholderText
     property string label: ""
-    property string emoji: ""
     property bool required: false
     property alias readOnly: textField.readOnly
     property bool clearable: false
     property alias echoMode: textField.echoMode
     property bool multiline: false
-    property int minimumHeight: 44
+    property int minimumHeight: 40
     
-    // Signals
     signal accepted()
     signal editingFinished()
     signal clearClicked()
     
-    // Layout
     implicitWidth: 250
     implicitHeight: label !== "" ? (multiline ? minimumHeight + 26 : 70) : (multiline ? minimumHeight : 44)
     
-    // States
     property bool focused: textField.activeFocus
     property bool hasContent: textField.text.length > 0
     
-    // Label
     Text {
         id: labelText
-        text: emoji + (emoji !== "" ? " " : "") + label + (required ? " *" : "")
+        text: label + (required ? " *" : "")
         font.pixelSize: 12
         font.weight: Font.Medium
         color: focused ? Colors.inputBorderFocused : Colors.surfaceVariantText
@@ -50,7 +44,6 @@ Item {
         }
     }
     
-    // Background container
     Rectangle {
         id: container
         anchors.top: label !== "" ? labelText.bottom : parent.top
@@ -71,25 +64,13 @@ Item {
             NumberAnimation { duration: 150 }
         }
         
-        // Leading emoji
-        Text {
-            id: leadingEmoji
-            text: emoji
-            font.pixelSize: 18
-            anchors.left: parent.left
-            anchors.leftMargin: 16
-            anchors.verticalCenter: parent.verticalCenter
-            visible: emoji !== "" && label === "" // Only show if no label
-        }
-        
-        // Text field - single or multi-line
         TextField {
             id: textField
-            anchors.left: (emoji !== "" && label === "") ? leadingEmoji.right : parent.left
+            anchors.left: parent.left
             anchors.right: clearButton.left
             anchors.top: parent.top
             anchors.bottom: parent.bottom
-            anchors.leftMargin: (emoji !== "" && label === "") ? 8 : 16
+            anchors.leftMargin: 16
             anchors.rightMargin: 8
             anchors.topMargin: multiline ? 12 : 0
             anchors.bottomMargin: multiline ? 12 : 0
@@ -110,7 +91,6 @@ Item {
             onEditingFinished: root.editingFinished()
         }
         
-        // Clear button
         Item {
             id: clearButton
             anchors.right: parent.right
@@ -130,7 +110,7 @@ Item {
                 
                 Text {
                     anchors.centerIn: parent
-                    text: "✕"
+                    text: "x"
                     font.pixelSize: 10
                     color: Colors.surfaceVariantText
                 }
@@ -153,9 +133,6 @@ Item {
         }
     }
     
-    // Focus indicator (removed underline)
-    
-    // Public methods
     function focusField() {
         textField.forceActiveFocus()
     }

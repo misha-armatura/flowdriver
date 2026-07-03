@@ -13,6 +13,7 @@ Rectangle {
     color: "transparent"
 
     property BodyModel model: null
+    readonly property int scrollbarGutter: 14
 
     ColumnLayout {
         anchors.fill: parent
@@ -29,7 +30,7 @@ Rectangle {
                 spacing: 4
 
                 Text {
-                    text: "📄 Content Type"
+                    text: "Content Type"
                     font.pixelSize: 12
                     font.weight: Font.Medium
                     color: Colors.surfaceVariantText
@@ -60,7 +61,6 @@ Rectangle {
                 Layout.preferredWidth: 100
                 Layout.alignment: Qt.AlignBottom
                 text: "Format"
-                emoji: "✨"
                 variant: SimpleAppButton.Variant.Secondary
                 enabled: contentTypeCombo.model[contentTypeCombo.currentIndex] === "application/json"
                 onClicked: if (root.model) root.model.formatJson()
@@ -77,12 +77,17 @@ Rectangle {
             border.color: Colors.inputBorder
 
             ScrollView {
+                id: bodyScroll
                 anchors.fill: parent
                 anchors.margins: Spacing.sm
                 clip: true
+                contentWidth: Math.max(0, availableWidth - root.scrollbarGutter)
+                ScrollBar.vertical: FlowScrollBar {}
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
                 TextArea {
                     id: bodyText
+                    width: Math.max(0, bodyScroll.availableWidth - root.scrollbarGutter)
                     text: root.model ? root.model.getContent() : ""
                     onTextChanged: {
                         if (root.model) {

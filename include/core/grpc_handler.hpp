@@ -10,6 +10,7 @@
 #include <grpcpp/support/async_stream.h>
 #include <grpcpp/support/async_unary_call.h>
 #include <google/protobuf/compiler/importer.h>
+#include <google/protobuf/descriptor.pb.h>
 #include <google/protobuf/dynamic_message.h>
 #include <google/protobuf/util/json_util.h>
 #include <absl/strings/string_view.h>
@@ -38,6 +39,7 @@ public:
     ~GrpcHandler() override;
 
     void loadProtoFile(const std::string& path);
+    void loadServerReflection();
     QStringList getAvailableServices() const;
     QStringList getServiceMethods(const std::string& service) const;
     GrpcStreamType getMethodStreamType(const std::string& service, const std::string& method) const;
@@ -81,7 +83,9 @@ private:
     std::unique_ptr<ErrorCollector> m_errorCollector;
     std::unique_ptr<google::protobuf::compiler::Importer> m_importer;
     std::unique_ptr<google::protobuf::DynamicMessageFactory> m_messageFactory;
+    std::unique_ptr<google::protobuf::DescriptorPool> m_reflectionPool;
 
+    const google::protobuf::DescriptorPool* m_descriptorPool{nullptr};
     const google::protobuf::FileDescriptor* m_currentFile{nullptr};
     const google::protobuf::ServiceDescriptor* m_currentService{nullptr};
     const google::protobuf::MethodDescriptor* m_currentMethod{nullptr};
@@ -95,6 +99,7 @@ private:
     std::string m_clientKeyPem;
 
     std::unordered_map<std::string, std::vector<std::string>> m_serviceMethods;
+    std::vector<std::string> m_reflectedServices;
     std::vector<Header> m_authHeaders;
 
     std::atomic<bool> m_streamingActive{false};
@@ -110,6 +115,8 @@ private:
     std::unique_ptr<grpc::ClientAsyncReaderWriter<grpc::ByteBuffer, grpc::ByteBuffer>> m_asyncBidi;
 
     void createChannel();
+    const google::protobuf::ServiceDescriptor* findService(const std::string& service) const;
+    void resetDescriptorState(const google::protobuf::DescriptorPool* pool);
     void executeMethod(const RequestConfig& config, RequestResult& result);
     void handleServerStreaming(const RequestConfig& config);
     void handleClientStreaming(const RequestConfig& config);

@@ -161,6 +161,19 @@ void WebSocketHandler::connect(const RequestConfig& config) {
         }
     }
 
+void WebSocketHandler::configureSsl(const std::string& root_ca_path, bool insecure_skip_verify) {
+        if (insecure_skip_verify) {
+            m_sslCtx.set_verify_mode(ssl::verify_none);
+            return;
+        }
+        m_sslCtx.set_verify_mode(ssl::verify_peer);
+        if (!root_ca_path.empty()) {
+            m_sslCtx.load_verify_file(root_ca_path);
+        } else {
+            m_sslCtx.set_default_verify_paths();
+        }
+    }
+
 RequestResult WebSocketHandler::execute(const RequestConfig& config) {
         if (!m_connected.load() || m_ws.valueless_by_exception() ||
             !std::visit([](const auto& ws) { return ws != nullptr; }, m_ws)) {

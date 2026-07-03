@@ -1,9 +1,9 @@
 // Copyright (c) 2025 FlowDriver Contributors
 // SPDX-License-Identifier: MIT
 
-#include "models/zeromq_controller.hpp"
+#include "controllers/zeromq_controller.hpp"
 #include "core/error.hpp"
-#include "models/controller_utils.hpp"
+#include "support/controller_utils.hpp"
 
 namespace flowdriver::ui {
 

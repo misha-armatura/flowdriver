@@ -7,28 +7,33 @@ import QtQuick
 QtObject {
     id: colors
     
-    // Primary brand colors - Green style
-    property color primary: "#34C759"               // Apple Green
-    property color primaryVariant: "#30D158"        // Light Green
-    property color secondary: "#00C7BE"             // Teal
-    property color secondaryVariant: "#64D2FF"      // Light Blue
-    
-    // Surface colors - Clean white
-    property color background: "#FFFFFF"            // Pure White
-    property color surface: "#FFFFFF"               // Pure White
-    property color surfaceVariant: "#F2F2F7"        // Gray 6
-    property color surfaceContainer: "#F9F9F9"      // Very Light Gray
-    
-    // Content colors
-    property color primaryText: "#FFFFFF"           // White on green
-    property color secondaryText: "#000000"         // Black text
-    property color backgroundText: "#000000"        // Black on white
-    property color surfaceText: "#000000"           // Black text
-    property color surfaceVariantText: "#8E8E93"    // Gray 3
+    property color primary: "#2563EB"
+    property color primaryVariant: "#1D4ED8"
+    property color secondary: "#475569"
+    property color secondaryVariant: "#64748B"
+    property color accent: "#2563EB"
+    property color accentSoft: "#DBEAFE"
+    property color accentBorder: "#93C5FD"
+
+    property color background: "#F8FAFC"
+    property color surface: "#FFFFFF"
+    property color surfaceVariant: "#F1F5F9"
+    property color surfaceContainer: "#F8FAFC"
+    property color panelSoft: "#F8FAFC"
+
+    property color primaryText: "#FFFFFF"
+    property color secondaryText: "#475569"
+    property color backgroundText: "#111827"
+    property color surfaceText: "#111827"
+    property color surfaceVariantText: "#6B7280"
+    property color textPrimary: "#111827"
+    property color textSecondary: "#475569"
+    property color textMuted: "#6B7280"
     
     // State colors - System colors
     property color error: "#FF453A"           // Red
-    property color errorContainer: "#FFE5E5"  // Light Red Background
+    property color errorContainer: "#FEE2E2"
+    property color errorSoft: "#FEE2E2"
     property color errorText: "#FFFFFF"       // White on red
     property color errorContainerText: "#FF453A" // Red text on light background
     
@@ -40,28 +45,32 @@ QtObject {
     property color warningText: "#FFFFFF"     // White on orange
     property color warningContainerText: "#FF9F0A" // Orange text
     
-    property color success: "#34C759"         // Green (same as primary)
-    property color successContainer: "#E8F8EA" // Light Green Background
+    property color success: "#059669"
+    property color successContainer: "#D1FAE5"
+    property color successSoft: "#D1FAE5"
+    property color successBorder: "#A7F3D0"
     property color successText: "#FFFFFF"     // White on green
     property color successContainerText: "#34C759" // Green text
     
-    property color info: "#007AFF"            //  Blue
-    property color infoContainer: "#E5F1FF"   // Light Blue Background
+    property color info: "#2563EB"
+    property color infoContainer: "#DBEAFE"
+    property color infoSoft: "#DBEAFE"
     property color infoText: "#FFFFFF"        // White on blue
     property color infoContainerText: "#007AFF" // Blue text
     
     // Border & Outline colors - Apple style
-    property color outline: "#C7C7CC"          // Separator
-    property color outlineVariant: "#E5E5EA"   // Gray 5
+    property color outline: "#CBD5E1"
+    property color outlineVariant: "#E5E7EB"
+    property color border: "#E5E7EB"
     
     // Component Specific colors
     property color inputBackground: "#FFFFFF"  // Pure white inputs
     property color inputBorder: "#E5E5EA"      // Light gray border
-    property color inputBorderFocused: "#34C759" // Green focus
+    property color inputBorderFocused: "#2563EB"
     property color inputText: "#000000"        // Black text
     property color inputPlaceholder: "#8E8E93" // Gray placeholder
     
-    property color buttonPrimary: "#34C759"    // Green primary button
+    property color buttonPrimary: "#2563EB"
     property color buttonSecondary: "#F2F2F7"  // Light gray secondary
     property color buttonOutline: "transparent"
     property color buttonText: "#000000"       // Black text for secondary
@@ -70,14 +79,15 @@ QtObject {
     property color cardElevation: "#00000008"  // Subtle shadow
     
     // Protocol status colors
-    property color restColor: "#34C759"        // Green
-    property color grpcColor: "#007AFF"        // Blue
-    property color websocketColor: "#FF9F0A"   // Orange
-    property color zeromqColor: "#AF52DE"      // Purple
+    property color restColor: "#2563EB"
+    property color grpcColor: "#7C3AED"
+    property color websocketColor: "#EA580C"
+    property color zeromqColor: "#0891B2"
+    property color graphqlColor: "#DB2777"
     
     // HTTP status colors - System colors
     property color http1xx: "#007AFF"          // Blue for informational
-    property color http2xx: "#34C759"          // Green for success
+    property color http2xx: "#059669"
     property color http3xx: "#FF9F0A"          // Orange for redirection
     property color http4xx: "#FF453A"          // Red for client error
     property color http5xx: "#FF453A"          // Red for server error
@@ -98,6 +108,7 @@ QtObject {
         if (p === "grpc") return grpcColor
         if (p === "websocket") return websocketColor
         if (p === "zeromq") return zeromqColor
+        if (p === "graphql") return graphqlColor
         return primary
     }
 } 

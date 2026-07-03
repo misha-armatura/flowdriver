@@ -1,9 +1,11 @@
 // Copyright (c) 2025 FlowDriver Contributors
 // SPDX-License-Identifier: MIT
 
-#include "models/grpc_controller.hpp"
+#include "controllers/grpc_controller.hpp"
 #include "core/error.hpp"
-#include "models/controller_utils.hpp"
+#include "support/controller_utils.hpp"
+
+#include <QFile>
 
 namespace flowdriver::ui {
 
@@ -68,6 +70,30 @@ void GrpcController::loadProtoFile(const QString& path) {
     }
 }
 
+void GrpcController::loadServerReflection() {
+    try {
+        applyAuthAndSsl();
+        m_handler.loadServerReflection();
+        m_services = m_handler.getAvailableServices();
+        m_serviceMethods.clear();
+        for (const auto& service : m_services) {
+            m_serviceMethods[service] = m_handler.getServiceMethods(toStdString(service));
+        }
+        if (!m_services.isEmpty()) {
+            m_currentService.clear();
+            setService(m_services.first());
+        }
+        m_protoFilePath.clear();
+        emit protoFilePathChanged();
+        emit servicesChanged();
+        emit methodsChanged();
+    } catch (const Error& e) {
+        emit errorOccurred(QString::fromStdString(e.what()));
+    } catch (const std::exception& e) {
+        emit errorOccurred(QString("gRPC reflection failed: %1").arg(e.what()));
+    }
+}
+
 void GrpcController::setService(const QString& service) {
     if (m_currentService == service) {
         return;
@@ -114,6 +140,27 @@ void GrpcController::setSslPem(const QString& rootCertPem, const QString& client
                                     toStdString(m_clientCertPem),
                                     toStdString(m_clientKeyPem));
     }
+}
+
+void GrpcController::applyCertificateProfile(const QVariantMap& profile) {
+    auto readPem = [](const QString& path) -> QString {
+        if (path.trimmed().isEmpty()) {
+            return {};
+        }
+        QFile file(path);
+        if (!file.open(QIODevice::ReadOnly | QIODevice::Text)) {
+            return {};
+        }
+        return QString::fromUtf8(file.readAll());
+    };
+
+    m_rootCertPem = readPem(profile.value("rootCaPath").toString());
+    m_clientCertPem = readPem(profile.value("clientCertPath").toString());
+    m_clientKeyPem = readPem(profile.value("clientKeyPath").toString());
+    setUseSSL(true);
+    m_handler.setSslCredentials(toStdString(m_rootCertPem),
+                                toStdString(m_clientCertPem),
+                                toStdString(m_clientKeyPem));
 }
 
 void GrpcController::executeUnary(const QString& requestBody) {

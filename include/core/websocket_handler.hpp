@@ -59,6 +59,7 @@ public:
      */
     void cancel() override;
     void validateConfig(const RequestConfig&) override {}
+    void configureSsl(const std::string& root_ca_path, bool insecure_skip_verify);
 
     /**
      * @brief Set message handler callback
