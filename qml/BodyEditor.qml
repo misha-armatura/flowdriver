@@ -94,7 +94,7 @@ Rectangle {
                             root.model.content = text
                         }
                     }
-                    font.family: "monospace"
+                    font.family: Typography.codeFont
                     font.pixelSize: 12
                     wrapMode: TextArea.Wrap
                     selectByMouse: true

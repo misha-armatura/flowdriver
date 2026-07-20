@@ -99,7 +99,7 @@ Item {
             // Loading message
             Text {
                 text: message
-                font.family: "Inter"
+                font.family: Typography.primaryFont
                 font.pixelSize: 14
                 font.weight: Font.Medium
                 color: Colors.backgroundText
@@ -136,7 +136,7 @@ Item {
     }
     
     function getMessageFont() {
-        return Qt.font({ family: "Inter", pixelSize: 14, weight: Font.Medium })
+        return Qt.font({ family: Typography.primaryFont, pixelSize: 14, weight: Font.Medium })
     }
     
     // Public methods

@@ -20,6 +20,12 @@ Rectangle {
     required property var authModel
     required property var errorBanner
     readonly property int scrollbarGutter: 14
+    readonly property var zeroMqRolesByPattern: ({
+        "REQ-REP": ["REQUESTER", "REPLIER"],
+        "PUB-SUB": ["PUBLISHER", "SUBSCRIBER"],
+        "PUSH-PULL": ["PUSHER", "PULLER"],
+        "DEALER-ROUTER": ["DEALER", "ROUTER"]
+    })
 
     color: Colors.surface
     border.color: Colors.border
@@ -217,7 +223,7 @@ Rectangle {
                                 contentWidth: Math.max(0, availableWidth - root.scrollbarGutter)
                                 ScrollBar.vertical: FlowScrollBar {}
                                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                                TextArea { id: graphqlQuery; width: Math.max(0, graphqlQueryScroll.availableWidth - root.scrollbarGutter); text: "query Example {\n  __typename\n}"; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: "monospace"; font.pixelSize: 12; color: Colors.textPrimary; background: null }
+                                TextArea { id: graphqlQuery; width: Math.max(0, graphqlQueryScroll.availableWidth - root.scrollbarGutter); text: "query Example {\n  __typename\n}"; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: Typography.codeFont; font.pixelSize: 12; color: Colors.textPrimary; background: null }
                             }
                         }
                     }
@@ -240,7 +246,7 @@ Rectangle {
                                 contentWidth: Math.max(0, availableWidth - root.scrollbarGutter)
                                 ScrollBar.vertical: FlowScrollBar {}
                                 ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                                TextArea { id: graphqlVariables; width: Math.max(0, graphqlVariablesScroll.availableWidth - root.scrollbarGutter); text: "{}"; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: "monospace"; font.pixelSize: 12; color: Colors.textPrimary; background: null }
+                                TextArea { id: graphqlVariables; width: Math.max(0, graphqlVariablesScroll.availableWidth - root.scrollbarGutter); text: "{}"; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: Typography.codeFont; font.pixelSize: 12; color: Colors.textPrimary; background: null }
                             }
                         }
                     }
@@ -278,7 +284,7 @@ Rectangle {
                         contentWidth: Math.max(0, availableWidth - root.scrollbarGutter)
                         ScrollBar.vertical: FlowScrollBar {}
                         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                        TextArea { id: grpcBody; width: Math.max(0, grpcBodyScroll.availableWidth - root.scrollbarGutter); text: "{}"; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: "monospace"; font.pixelSize: 12; color: Colors.textPrimary; background: null }
+                        TextArea { id: grpcBody; width: Math.max(0, grpcBodyScroll.availableWidth - root.scrollbarGutter); text: "{}"; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: Typography.codeFont; font.pixelSize: 12; color: Colors.textPrimary; background: null }
                     }
                 }
                 RowLayout {
@@ -349,7 +355,7 @@ Rectangle {
                             contentWidth: Math.max(0, availableWidth - root.scrollbarGutter)
                             ScrollBar.vertical: FlowScrollBar {}
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                            TextArea { id: wsFrameBody; width: Math.max(0, wsFrameScroll.availableWidth - root.scrollbarGutter); placeholderText: "Message body"; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: "monospace"; font.pixelSize: 12; color: Colors.textPrimary; background: null }
+                            TextArea { id: wsFrameBody; width: Math.max(0, wsFrameScroll.availableWidth - root.scrollbarGutter); placeholderText: "Message body"; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: Typography.codeFont; font.pixelSize: 12; color: Colors.textPrimary; background: null }
                         }
                     }
                     SimpleAppButton { Layout.preferredWidth: 120; Layout.preferredHeight: 44; text: "Send Frame"; enabled: webSocketController.isConnected && wsFrameBody.text.length > 0; onClicked: { flowController.sendWebSocketMessage(wsFrameBody.text); wsFrameBody.text = "" } }
@@ -362,8 +368,8 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 8
                     SimpleAppTextField { id: zmqEndpointField; Layout.fillWidth: true; placeholderText: "tcp://127.0.0.1:5555"; clearable: true }
-                    SimpleAppComboBox { id: patternCombo; Layout.preferredWidth: 140; model: ["REQ-REP", "PUB-SUB", "PUSH-PULL", "DEALER-ROUTER"]; onActivated: updateRoles(currentText) }
-                    SimpleAppComboBox { id: roleCombo; Layout.preferredWidth: 130; model: ["REQUESTER", "REPLIER"] }
+                    SimpleAppComboBox { id: patternCombo; Layout.preferredWidth: 140; model: ["REQ-REP", "PUB-SUB", "PUSH-PULL", "DEALER-ROUTER"]; onActivated: roleCombo.currentIndex = 0 }
+                    SimpleAppComboBox { id: roleCombo; Layout.preferredWidth: 130; model: root.zeroMqRolesByPattern[patternCombo.currentText] || ["REQUESTER", "REPLIER"] }
                     SimpleAppButton { Layout.preferredWidth: 118; text: zeroMqController.isConnected ? "Disconnect" : "Connect"; variant: zeroMqController.isConnected ? SimpleAppButton.Variant.Destructive : SimpleAppButton.Variant.Primary; enabled: zmqEndpointField.text.length > 0 || zeroMqController.isConnected; onClicked: zeroMqController.isConnected ? flowController.disconnectZeroMq() : flowController.connectZeroMq(zmqEndpointField.text, patternCombo.currentText, roleCombo.currentText) }
                 }
                 Text { text: "ZeroMQ frame"; font.pixelSize: 13; font.weight: Font.DemiBold; color: Colors.textPrimary }
@@ -380,18 +386,10 @@ Rectangle {
                             contentWidth: Math.max(0, availableWidth - root.scrollbarGutter)
                             ScrollBar.vertical: FlowScrollBar {}
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                            TextArea { id: zmqFrameBody; width: Math.max(0, zmqFrameScroll.availableWidth - root.scrollbarGutter); placeholderText: "Message body"; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: "monospace"; font.pixelSize: 12; color: Colors.textPrimary; background: null }
+                            TextArea { id: zmqFrameBody; width: Math.max(0, zmqFrameScroll.availableWidth - root.scrollbarGutter); placeholderText: "Message body"; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: Typography.codeFont; font.pixelSize: 12; color: Colors.textPrimary; background: null }
                         }
                     }
                     SimpleAppButton { Layout.preferredWidth: 120; Layout.preferredHeight: 44; text: "Send Frame"; enabled: zeroMqController.isConnected && zmqFrameBody.text.length > 0; onClicked: { flowController.sendZeroMqMessage(zmqEndpointField.text, roleCombo.currentText, zmqFrameBody.text); zmqFrameBody.text = "" } }
-                }
-
-                function updateRoles(pattern) {
-                    if (pattern === "REQ-REP") roleCombo.model = ["REQUESTER", "REPLIER"]
-                    else if (pattern === "PUB-SUB") roleCombo.model = ["PUBLISHER", "SUBSCRIBER"]
-                    else if (pattern === "PUSH-PULL") roleCombo.model = ["PUSHER", "PULLER"]
-                    else roleCombo.model = ["DEALER", "ROUTER"]
-                    roleCombo.currentIndex = 0
                 }
             }
         }

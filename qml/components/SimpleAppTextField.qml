@@ -77,7 +77,7 @@ Item {
             verticalAlignment: multiline ? TextInput.AlignTop : TextInput.AlignVCenter
 
             font.pixelSize: 14
-            font.family: "Inter"
+            font.family: Typography.primaryFont
             color: Colors.inputText
             placeholderTextColor: Colors.inputPlaceholder
             selectByMouse: true

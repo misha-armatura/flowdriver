@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: MIT
 
 #include <QtGui/QGuiApplication>
+#include <QtGui/QFont>
 #include <QtQml/QQmlApplicationEngine>
 #include <QtQml/QQmlContext>
 #include <QtQml/qqmlregistration.h>
@@ -43,6 +44,13 @@ int main(int argc, char *argv[]) {
     QQuickStyle::setStyle("Basic");
     
     QGuiApplication app(argc, argv);
+#if defined(Q_OS_MACOS)
+    app.setFont(QFont(QStringLiteral("Helvetica Neue")));
+#elif defined(Q_OS_WIN)
+    app.setFont(QFont(QStringLiteral("Segoe UI")));
+#else
+    app.setFont(QFont(QStringLiteral("Noto Sans")));
+#endif
     
     app.setOrganizationName("FlowDriver");
     app.setOrganizationDomain("flowdriver.dev");

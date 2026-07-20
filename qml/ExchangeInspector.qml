@@ -90,7 +90,7 @@ Rectangle {
                             contentWidth: Math.max(0, availableWidth - root.scrollbarGutter)
                             ScrollBar.vertical: FlowScrollBar {}
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                            TextArea { width: Math.max(0, payloadScroll.availableWidth - root.scrollbarGutter); text: hasExchange && exchange.payload && exchange.payload.length > 0 ? exchange.payload : "No payload"; readOnly: true; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: "monospace"; font.pixelSize: 11; color: Colors.textPrimary; background: null }
+                            TextArea { width: Math.max(0, payloadScroll.availableWidth - root.scrollbarGutter); text: hasExchange && exchange.payload && exchange.payload.length > 0 ? exchange.payload : "No payload"; readOnly: true; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: Typography.codeFont; font.pixelSize: 11; color: Colors.textPrimary; background: null }
                         }
                     }
 
@@ -125,7 +125,7 @@ Rectangle {
                             contentWidth: Math.max(0, availableWidth - root.scrollbarGutter)
                             ScrollBar.vertical: FlowScrollBar {}
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                            TextArea { width: Math.max(0, metadataScroll.availableWidth - root.scrollbarGutter); text: metadataText(); readOnly: true; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: "monospace"; font.pixelSize: 11; color: Colors.textPrimary; background: null }
+                            TextArea { width: Math.max(0, metadataScroll.availableWidth - root.scrollbarGutter); text: metadataText(); readOnly: true; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: Typography.codeFont; font.pixelSize: 11; color: Colors.textPrimary; background: null }
                         }
                     }
 
@@ -144,7 +144,7 @@ Rectangle {
                             contentWidth: Math.max(0, availableWidth - root.scrollbarGutter)
                             ScrollBar.vertical: FlowScrollBar {}
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-                            TextArea { width: Math.max(0, errorScroll.availableWidth - root.scrollbarGutter); text: hasExchange && exchange.error && exchange.error.length > 0 ? exchange.error : "No error"; readOnly: true; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: "monospace"; font.pixelSize: 11; color: Colors.textPrimary; background: null }
+                            TextArea { width: Math.max(0, errorScroll.availableWidth - root.scrollbarGutter); text: hasExchange && exchange.error && exchange.error.length > 0 ? exchange.error : "No error"; readOnly: true; selectByMouse: true; wrapMode: TextArea.Wrap; font.family: Typography.codeFont; font.pixelSize: 11; color: Colors.textPrimary; background: null }
                         }
                     }
                 }

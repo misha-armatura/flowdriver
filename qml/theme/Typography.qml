@@ -8,8 +8,16 @@ QtObject {
     id: typography
 
     // Font families
-    property string primaryFont: "Inter"
-    property string codeFont: "JetBrains Mono"
+    property string primaryFont: {
+        if (Qt.platform.os === "osx") return "Helvetica Neue"
+        if (Qt.platform.os === "windows") return "Segoe UI"
+        return "Noto Sans"
+    }
+    property string codeFont: {
+        if (Qt.platform.os === "osx") return "Menlo"
+        if (Qt.platform.os === "windows") return "Consolas"
+        return "DejaVu Sans Mono"
+    }
 
     // Display Text Styles (Large, prominent text)
     property font displayLarge: Qt.font({

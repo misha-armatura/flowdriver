@@ -75,7 +75,7 @@ Item {
                 text: title
                 font.pixelSize: 14
                 font.weight: Font.Medium
-                font.family: "Inter"
+                font.family: Typography.primaryFont
                 color: getSeverityTextColor()
                 visible: title !== ""
             }
@@ -84,7 +84,7 @@ Item {
             Text {
                 text: message
                 font.pixelSize: 14
-                font.family: "Inter"
+                font.family: Typography.primaryFont
                 color: getSeverityTextColor()
                 wrapMode: Text.Wrap
                 width: parent.width

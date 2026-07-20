@@ -109,7 +109,7 @@ Button {
                 text: root.text
                 font.pixelSize: 14
                 font.weight: variant === SimpleAppButton.Variant.Primary ? Font.Bold : Font.Medium
-                font.family: "Inter"
+                font.family: Typography.primaryFont
                 color: getTextColor()
                 visible: !loading
                 anchors.verticalCenter: parent.verticalCenter
