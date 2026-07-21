@@ -1,0 +1,33 @@
+<RCC>
+    <qresource prefix="/qml">
+        <file>main.qml</file>
+        <file>icons/add.svg</file>
+        <file>components/ModernCard.qml</file>
+        <file>components/SimpleAppButton.qml</file>
+        <file>components/SimpleAppComboBox.qml</file>
+        <file>components/SimpleAppTextField.qml</file>
+        <file>components/FlowScrollBar.qml</file>
+        <file>components/ErrorBanner.qml</file>
+        <file>components/LoadingOverlay.qml</file>
+        <file>components/qmldir</file>
+        <file>theme/Colors.qml</file>
+        <file>theme/Spacing.qml</file>
+        <file>theme/Typography.qml</file>
+        <file>theme/qmldir</file>
+        <file>FlowCockpit.qml</file>
+        <file>FlowMap.qml</file>
+        <file>ExchangeTimeline.qml</file>
+        <file>ExchangeInspector.qml</file>
+        <file>Composer.qml</file>
+        <file>resources/ResourcePanel.qml</file>
+        <file>resources/SessionsResource.qml</file>
+        <file>resources/ContextsResource.qml</file>
+        <file>resources/ProtoFilesResource.qml</file>
+        <file>resources/CertificatesResource.qml</file>
+        <file>ProtocolBadge.qml</file>
+        <file>SvgIcon.qml</file>
+        <file>AuthEditor.qml</file>
+        <file>BodyEditor.qml</file>
+        <file>icons/settings.svg</file>
+    </qresource>
+</RCC>

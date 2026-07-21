@@ -1,0 +1,294 @@
+name: Build Multi-Platform
+
+on:
+  push:
+    branches: [ master, develop ]
+    tags:
+      - 'v*'
+  pull_request:
+    branches: [ master, develop ]
+  workflow_dispatch:
+    inputs:
+      build_macos:
+        description: 'Build macOS DMG'
+        required: false
+        default: false
+        type: boolean
+      build_windows:
+        description: 'Build Windows ZIP'
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  build-ubuntu:
+    runs-on: ubuntu-24.04
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y \
+          qt6-base-dev \
+          qt6-declarative-dev \
+          qt6-websockets-dev \
+          libgrpc++-dev \
+          libgrpc-dev \
+          protobuf-compiler-grpc \
+          libprotobuf-dev \
+          libprotoc-dev \
+          libabsl-dev \
+          libboost-url-dev \
+          libboost-system-dev \
+          libssl-dev \
+          libzmq3-dev \
+          nlohmann-json3-dev \
+          build-essential \
+          cmake \
+          pkg-config \
+          git \
+          wget
+
+        # cppzmq is header-only, install manually
+        wget https://github.com/zeromq/cppzmq/archive/v4.11.0.tar.gz
+        tar -xzf v4.11.0.tar.gz
+        sudo cp cppzmq-4.11.0/*.hpp /usr/include/
+
+    - name: Configure CMake
+      run: |
+        mkdir build
+        cd build
+        cmake .. -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON -DBUILD_TESTING=ON
+
+    - name: Build
+      run: |
+        cd build
+        make -j$(nproc)
+
+    - name: Run smoke tests
+      run: |
+        cd build
+        ctest -R smoke --output-on-failure
+
+    - name: Verify executable
+      run: |
+        ./build/bin/flowdriver --version
+
+    - name: Package
+      run: |
+        cd build
+        strip bin/flowdriver
+        mkdir -p flowdriver-linux-x86_64/icons/hicolor/scalable/apps
+        cp bin/flowdriver flowdriver-linux-x86_64/
+        cp ../packaging/linux/flowdriver.desktop flowdriver-linux-x86_64/
+        cp ../packaging/linux/flowdriver.svg flowdriver-linux-x86_64/icons/hicolor/scalable/apps/
+        cp ../packaging/linux/README.txt flowdriver-linux-x86_64/README.txt
+        tar -czf flowdriver-linux-x86_64.tar.gz flowdriver-linux-x86_64
+
+    - name: Verify artifact
+      run: |
+        mkdir artifact-smoke
+        tar -xzf build/flowdriver-linux-x86_64.tar.gz -C artifact-smoke
+        test -x artifact-smoke/flowdriver-linux-x86_64/flowdriver
+        test -f artifact-smoke/flowdriver-linux-x86_64/flowdriver.desktop
+        test -f artifact-smoke/flowdriver-linux-x86_64/icons/hicolor/scalable/apps/flowdriver.svg
+        test -f artifact-smoke/flowdriver-linux-x86_64/README.txt
+        artifact-smoke/flowdriver-linux-x86_64/flowdriver --version
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: flowdriver-linux-x86_64
+        path: build/flowdriver-linux-x86_64.tar.gz
+
+  build-macos:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_macos
+    runs-on: macos-14  # macOS on Apple Silicon
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install dependencies
+      run: |
+        brew install qt6 grpc protobuf boost zeromq cppzmq nlohmann-json
+
+    - name: Configure CMake
+      run: |
+        mkdir build
+        cd build
+        cmake .. -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON
+
+    - name: Build
+      run: |
+        cd build
+        make -j$(sysctl -n hw.ncpu)
+
+    - name: Verify executable
+      run: |
+        ./build/bin/flowdriver.app/Contents/MacOS/flowdriver --version
+
+    - name: Package
+      run: |
+        cd build/bin
+        # Create app bundle with dependencies
+        set +e
+        macdeployqt flowdriver.app -qmldir=../../qml -codesign=-
+        DEPLOY_STATUS=$?
+        set -e
+        if [ ! -x flowdriver.app/Contents/MacOS/flowdriver ]; then
+          echo "macdeployqt did not produce a runnable app bundle"
+          exit "$DEPLOY_STATUS"
+        fi
+
+        # Copy all Homebrew libraries that are dynamically linked
+        mkdir -p flowdriver.app/Contents/Frameworks
+        chmod -R u+w flowdriver.app/Contents/Frameworks || true
+
+        # Get all dylib dependencies and copy them
+        LIBS=$(otool -L flowdriver.app/Contents/MacOS/flowdriver | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath" || true)
+        for lib in $LIBS; do
+          if [ -f "$lib" ]; then
+            cp "$lib" flowdriver.app/Contents/Frameworks/
+            chmod +w flowdriver.app/Contents/Frameworks/$(basename $lib)
+          fi
+        done
+
+        # Fix library paths using install_name_tool
+        for framework in flowdriver.app/Contents/Frameworks/*.dylib; do
+          if [ -f "$framework" ]; then
+            BASENAME=$(basename "$framework")
+            # Change ID
+            install_name_tool -id "@rpath/$BASENAME" "$framework" || true
+
+            # Fix dependencies in the library itself
+            DEPS=$(otool -L "$framework" | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath" || true)
+            for dep in $DEPS; do
+              DEP_BASENAME=$(basename "$dep")
+              install_name_tool -change "$dep" "@rpath/$DEP_BASENAME" "$framework" || true
+            done
+          fi
+        done
+
+        # Fix main executable
+        DEPS=$(otool -L flowdriver.app/Contents/MacOS/flowdriver | grep -E "(grpc|protobuf|absl|upb|re2|cares|gpr|address_sorting)" | awk '{print $1}' | grep -v "@rpath" || true)
+        for dep in $DEPS; do
+          DEP_BASENAME=$(basename "$dep")
+          install_name_tool -change "$dep" "@rpath/$DEP_BASENAME" flowdriver.app/Contents/MacOS/flowdriver || true
+        done
+
+        # Add rpath
+        install_name_tool -add_rpath "@executable_path/../Frameworks" flowdriver.app/Contents/MacOS/flowdriver || true
+
+        find flowdriver.app/Contents/Frameworks -type f \( -name "*.dylib" -o -name "*.framework" \) -exec codesign --force --sign - {} \; || true
+
+        # Ad-hoc sign to avoid "damaged" error
+        codesign --force --deep --sign - flowdriver.app
+
+        # Create DMG
+        hdiutil create -volname "FlowDriver" -srcfolder flowdriver.app -ov -format UDZO flowdriver-macos-arm64.dmg
+
+    - name: Verify artifact
+      run: |
+        test -f build/bin/flowdriver-macos-arm64.dmg
+        hdiutil verify build/bin/flowdriver-macos-arm64.dmg
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: flowdriver-macos-arm64
+        path: build/bin/flowdriver-macos-arm64.dmg
+
+  build-windows:
+    if: github.event_name == 'workflow_dispatch' && inputs.build_windows
+    runs-on: windows-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Install Qt
+      uses: jurplel/install-qt-action@v4
+      with:
+        version: '6.7.*'
+        arch: 'win64_msvc2019_64'
+        modules: 'qtwebsockets'
+
+    - name: Setup vcpkg
+      run: |
+        git clone https://github.com/Microsoft/vcpkg.git C:\vcpkg
+        cd C:\vcpkg
+        .\bootstrap-vcpkg.bat
+        .\vcpkg integrate install
+
+    - name: Cache vcpkg packages
+      uses: actions/cache@v4
+      with:
+        path: C:\vcpkg\installed
+        key: vcpkg-${{ runner.os }}-${{ hashFiles('**/CMakeLists.txt') }}
+        restore-keys: |
+          vcpkg-${{ runner.os }}-
+
+    - name: Install dependencies via vcpkg
+      run: |
+        C:\vcpkg\vcpkg install grpc:x64-windows protobuf:x64-windows boost-url:x64-windows zeromq:x64-windows cppzmq:x64-windows nlohmann-json:x64-windows abseil:x64-windows --recurse
+
+    - name: Configure CMake
+      run: |
+        mkdir build
+        cd build
+        cmake .. -DCMAKE_BUILD_TYPE=Release -DUSE_SYSTEM_LIBS=ON -DCMAKE_TOOLCHAIN_FILE=C:\vcpkg\scripts\buildsystems\vcpkg.cmake
+
+    - name: Build
+      run: |
+        cd build
+        cmake --build . --config Release --parallel
+
+    - name: Verify executable
+      run: |
+        .\build\bin\Release\flowdriver.exe --version
+
+    - name: Package
+      run: |
+        cd build/bin/Release
+        # Qt deploy tool will copy necessary DLLs
+        windeployqt flowdriver.exe --qmldir ../../../qml --release --no-translations
+        7z a flowdriver-windows-x64.zip flowdriver.exe *.dll
+
+    - name: Verify artifact
+      run: |
+        cd build/bin/Release
+        7z l flowdriver-windows-x64.zip
+        if (-not (Test-Path flowdriver.exe)) { throw "flowdriver.exe missing" }
+
+    - name: Upload artifact
+      uses: actions/upload-artifact@v4
+      with:
+        name: flowdriver-windows-x64
+        path: build/bin/Release/flowdriver-windows-x64.zip
+
+  release:
+    needs: [build-ubuntu]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - name: Download all artifacts
+      uses: actions/download-artifact@v4
+      with:
+        path: artifacts
+
+    - name: Create Release
+      uses: softprops/action-gh-release@v1
+      with:
+        files: |
+          artifacts/flowdriver-linux-x86_64/flowdriver-linux-x86_64.tar.gz
+        draft: false
+        prerelease: false
+        generate_release_notes: true
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
