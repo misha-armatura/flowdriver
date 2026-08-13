@@ -71,6 +71,7 @@ Rectangle {
             onCountChanged: positionViewAtEnd()
 
             delegate: Rectangle {
+                id: exchangeDelegate
                 required property int index
                 required property string protocol
                 required property string direction
@@ -112,7 +113,7 @@ Rectangle {
                         color: Colors.textMuted
                     }
 
-                    ProtocolBadge { protocol: model.protocol; compact: true }
+                    ProtocolBadge { protocol: exchangeDelegate.protocol; compact: true }
 
                     Rectangle {
                         Layout.preferredWidth: 34

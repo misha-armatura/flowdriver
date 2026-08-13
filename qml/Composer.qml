@@ -19,6 +19,7 @@ Rectangle {
     required property var zeroMqController
     required property var authModel
     required property var errorBanner
+    property bool demoWorkspace: false
     readonly property int scrollbarGutter: 14
     readonly property var zeroMqRolesByPattern: ({
         "REQ-REP": ["REQUESTER", "REPLIER"],
@@ -89,7 +90,13 @@ Rectangle {
                     Layout.fillWidth: true
                     spacing: 8
                     SimpleAppComboBox { id: methodCombo; Layout.preferredWidth: 118; model: ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"] }
-                    SimpleAppTextField { id: restUrlField; Layout.fillWidth: true; placeholderText: "https://api.example.com"; clearable: true }
+                    SimpleAppTextField {
+                        id: restUrlField
+                        Layout.fillWidth: true
+                        placeholderText: "https://api.example.com"
+                        clearable: true
+                        text: root.demoWorkspace ? "https://api.flowdriver.dev/v1/flows/auth/events?limit=20" : ""
+                    }
                     SimpleAppButton {
                         Layout.preferredWidth: 96
                         text: "Send"

@@ -7,6 +7,7 @@
 #include <QtQml/QQmlContext>
 #include <QtQml/qqmlregistration.h>
 #include <QtQuickControls2/QQuickStyle>
+#include <QDir>
 #include "models/auth_model.hpp"
 #include "models/headers_model.hpp"
 #include "models/query_model.hpp"
@@ -27,6 +28,7 @@
 #include <QTextStream>
 
 int main(int argc, char *argv[]) {
+    bool demoWorkspace = false;
     for (int i = 1; i < argc; ++i) {
         const QString arg = QString::fromLocal8Bit(argv[i]);
         if (arg == "--version" || arg == "-v") {
@@ -38,6 +40,9 @@ int main(int argc, char *argv[]) {
 #endif
                                 << Qt::endl;
             return 0;
+        }
+        if (arg == "--demo-workspace") {
+            demoWorkspace = true;
         }
     }
 
@@ -98,12 +103,46 @@ int main(int argc, char *argv[]) {
     flowdriver::ui::ProtoFileStore protoFileStore;
     flowdriver::ui::CertificateStore certificateStore;
 
+    if (demoWorkspace) {
+        const QString demoRoot = QDir::tempPath() + QStringLiteral("/flowdriver-demo-workspace");
+        QDir(demoRoot).removeRecursively();
+        QDir().mkpath(demoRoot);
+        sessionStore.setStoragePathForTests(demoRoot + QStringLiteral("/sessions"));
+        contextStore.setStoragePathForTests(demoRoot + QStringLiteral("/contexts.json"));
+        protoFileStore.setStoragePathForTests(demoRoot + QStringLiteral("/proto-files.json"));
+        certificateStore.setStoragePathForTests(demoRoot + QStringLiteral("/certificates.json"));
+        contextStore.renameContext(contextStore.activeContextId(), QStringLiteral("Local Env"));
+        contextStore.addVariable(contextStore.activeContextId(), QStringLiteral("baseUrl"), QStringLiteral("https://api.flowdriver.dev"));
+        contextStore.addVariable(contextStore.activeContextId(), QStringLiteral("flowId"), QStringLiteral("auth"));
+    }
+
     restController.setAuthModel(&authModel);
     graphqlController.setAuthModel(&authModel);
     grpcController.setAuthModel(&authModel);
     webSocketController.setAuthModel(&authModel);
     flowController.attach(&restController, &graphqlController, &grpcController, &webSocketController, &zeroMqController);
     flowController.setContextStore(&contextStore);
+
+    if (demoWorkspace) {
+        QVariantList events;
+        QVariantMap authMetadata;
+        authMetadata["resolvedUrl"] = "https://api.flowdriver.dev/v1/flows/auth/events?limit=20";
+        authMetadata["contextName"] = "Local Env";
+        authMetadata["requestBody"] = "{}";
+
+        QVariantList responseHeaders;
+        responseHeaders.append(QVariantMap{{"name", "content-type"}, {"value", "application/json"}});
+        responseHeaders.append(QVariantMap{{"name", "x-trace-id"}, {"value", "flow-demo-7f31"}});
+
+        events.append(QVariantMap{{"id", 1}, {"protocol", "WebSocket"}, {"direction", "exchange"}, {"title", "Market stream connected"}, {"status", "open"}, {"timestamp", "10:41:01.245"}, {"durationMs", 28}, {"sizeBytes", 0}, {"payload", ""}, {"metadata", QVariantMap{{"resolvedEndpoint", "wss://stream.flowdriver.dev/market"}, {"contextName", "Local Env"}}}});
+        events.append(QVariantMap{{"id", 2}, {"protocol", "gRPC"}, {"direction", "exchange"}, {"title", "UserService.GetProfile"}, {"status", "OK"}, {"timestamp", "10:41:01.390"}, {"durationMs", 42}, {"sizeBytes", 214}, {"payload", "{\n  \"id\": \"usr_42\",\n  \"plan\": \"pro\",\n  \"region\": \"eu-central\"\n}"}, {"metadata", QVariantMap{{"service", "UserService"}, {"method", "GetProfile"}}}});
+        events.append(QVariantMap{{"id", 3}, {"protocol", "ZeroMQ"}, {"direction", "exchange"}, {"title", "Worker queue heartbeat"}, {"status", "received"}, {"timestamp", "10:41:01.610"}, {"durationMs", 12}, {"sizeBytes", 128}, {"payload", "{\"worker\":\"pricing-2\",\"state\":\"ready\"}"}, {"metadata", QVariantMap{{"pattern", "REQ-REP"}, {"role", "REQUESTER"}}}});
+        events.append(QVariantMap{{"id", 4}, {"protocol", "REST"}, {"direction", "exchange"}, {"title", "GET https://api.flowdriver.dev/v1/flows/auth/events"}, {"status", "200"}, {"timestamp", "10:41:02.120"}, {"durationMs", 124}, {"sizeBytes", 1248}, {"payload", "{\n  \"flow\": \"auth\",\n  \"events\": [\n    {\"protocol\": \"REST\", \"status\": 200, \"durationMs\": 124},\n    {\"protocol\": \"WebSocket\", \"status\": \"open\"},\n    {\"protocol\": \"gRPC\", \"status\": \"OK\"}\n  ],\n  \"health\": \"green\"\n}"}, {"headers", responseHeaders}, {"metadata", authMetadata}});
+
+        flowController.timelineModel()->replaceEvents(events);
+        flowController.setCurrentProtocol(QStringLiteral("REST"));
+        flowController.setCurrentViewFilter(QStringLiteral("All"));
+    }
     
     engine.rootContext()->setContextProperty("authModel", &authModel);
     engine.rootContext()->setContextProperty("headersModel", &headersModel);
@@ -121,6 +160,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty("contextStore", &contextStore);
     engine.rootContext()->setContextProperty("protoFileStore", &protoFileStore);
     engine.rootContext()->setContextProperty("certificateStore", &certificateStore);
+    engine.rootContext()->setContextProperty("demoWorkspace", demoWorkspace);
     
     const QUrl url("qrc:/qml/main.qml");
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreated,

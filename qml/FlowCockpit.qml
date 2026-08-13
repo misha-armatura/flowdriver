@@ -23,6 +23,7 @@ Rectangle {
     required property var contextStore
     required property var protoFileStore
     required property var certificateStore
+    property bool demoWorkspace: false
 
     property string selectedResource: ""
 
@@ -131,6 +132,7 @@ Rectangle {
                     zeroMqController: root.zeroMqController
                     authModel: root.authModel
                     errorBanner: root.errorBanner
+                    demoWorkspace: root.demoWorkspace
                 }
             }
 

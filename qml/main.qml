@@ -12,8 +12,8 @@ import "theme"
 ApplicationWindow {
     id: mainWindow
     visible: true
-    width: 1360
-    height: 860
+    width: demoWorkspace ? 1600 : 1360
+    height: demoWorkspace ? 960 : 860
     title: "FlowDriver"
     minimumWidth: 1080
     minimumHeight: 720
@@ -30,6 +30,7 @@ ApplicationWindow {
     property var contextStoreRef: contextStore
     property var protoFileStoreRef: protoFileStore
     property var certificateStoreRef: certificateStore
+    property bool demoWorkspaceRef: demoWorkspace
 
     FlowCockpit {
         anchors.fill: parent
@@ -45,6 +46,7 @@ ApplicationWindow {
         contextStore: mainWindow.contextStoreRef
         protoFileStore: mainWindow.protoFileStoreRef
         certificateStore: mainWindow.certificateStoreRef
+        demoWorkspace: mainWindow.demoWorkspaceRef
         errorBanner: appErrorBanner
     }
 
